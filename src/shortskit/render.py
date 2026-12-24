@@ -74,11 +74,18 @@ def verify(p: Project, path: Path) -> None:
             raise ShortsError(f"Rendered audio failed synchronization check: {audio}")
 
 
+def graph_option(banner: str) -> str:
+    """FFmpeg 6 uses the legacy script flag, removed in newer builds."""
+    if banner.startswith(("ffmpeg version 6.", "ffmpeg version n6.")):
+        return "-filter_complex_script"
+    return "-/filter_complex"
+
+
 def render(p: Project, target: Path, force: bool = False) -> None:
     if target.suffix.lower() != ".mp4":
         raise ShortsError("Choose an output ending in .mp4")
     with staged(target, force, p.sources) as out:
-        check(p)
+        banner = check(p)
         (out.parent / "words.ass").write_text(ass(p), encoding="utf8")
         args, filters = graph(p)
         (out.parent / "graph.txt").write_text(filters, encoding="ascii")
@@ -88,7 +95,7 @@ def render(p: Project, target: Path, force: bool = False) -> None:
             "-filter_complex_threads",
             "2",
             *args,
-            "-filter_complex_script",
+            graph_option(banner),
             "graph.txt",
             "-map",
             "[outv]",

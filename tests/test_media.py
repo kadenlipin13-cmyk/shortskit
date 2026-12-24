@@ -171,3 +171,19 @@ def test_non_integer_boundaries(config, tmp_path):
     out = tmp_path / "timing.mp4"
     render(project(path), out)
     assert media.probe(out, "video")["nb_frames"] == "27"
+
+
+@pytest.mark.parametrize(
+    "version,flag",
+    [
+        ("6.1.1-3ubuntu5", "-filter_complex_script"),
+        ("n6.1.2", "-filter_complex_script"),
+        ("7.1.1-Jellyfin", "-/filter_complex"),
+        ("9.1-essentials_build", "-/filter_complex"),
+        ("N-12345-git", "-/filter_complex"),
+    ],
+)
+def test_filter_graph_cli_compatibility(version, flag):
+    from shortskit.render import graph_option
+
+    assert graph_option("ffmpeg version " + version) == flag

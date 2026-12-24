@@ -128,8 +128,9 @@ def probe(path: Path, kind: str) -> dict:
     return stream
 
 
-def check(p: Project) -> None:
-    doctor()
+def check(p: Project) -> str:
+    """Validate input streams and return the detected FFmpeg version banner."""
+    banner = doctor().splitlines()[0]
     for path in set(p.backgrounds):
         probe(path, "video")
     lengths = {path: probe(path, "audio")["ms"] for path in {t.path for t in p.tracks}}
@@ -145,3 +146,4 @@ def check(p: Project) -> None:
             raise ShortsError(
                 f"Effect {track.path} runs past project end. Move it earlier or increase duration"
             )
+    return banner
