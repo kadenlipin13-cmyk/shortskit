@@ -49,8 +49,8 @@ python -m build
 The integration suite uses FFmpeg and ffprobe on PATH. Set
 `SHORTSKIT_REQUIRE_FFMPEG=1` to fail on missing executables. Without that
 variable, environments missing either program skip media tests. The WebP
-fixture also needs a WebP encoder. Linux CI installs FFmpeg and fonts.
-Windows and macOS jobs run available tests. The suite checks caption pixels
+fixture also needs a WebP encoder. CI installs FFmpeg on Linux, Windows and macOS, then runs
+`shortskit doctor` before testing. The suite checks caption pixels
 and gaps in a decoded render, dimensions and duration, silent PCM fixtures
 through the AAC mixer, error paths, and output preservation.
 
