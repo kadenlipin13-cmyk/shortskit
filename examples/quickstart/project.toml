@@ -1,0 +1,5 @@
+captions = "lines.srt"
+backgrounds = ["midnight.png"]
+[style]
+animation = "rise"
+position = "lower"

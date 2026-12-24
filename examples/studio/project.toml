@@ -1,0 +1,6 @@
+template = "dusk.toml"
+captions = "words.json"
+backgrounds = ["../quickstart/midnight.png", "sunrise.mp4"]
+duration = 5.0
+[style]
+size = 136

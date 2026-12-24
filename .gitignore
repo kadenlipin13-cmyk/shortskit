@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local renders and creator assets
+/renders/
+/media/
+*.mp4
+!examples/**/*.mp4

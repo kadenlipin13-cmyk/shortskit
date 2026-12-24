@@ -1,0 +1,10 @@
+{
+  "words": [
+    {"start": 0.10, "end": 0.70, "word": "Watch"},
+    {"start": 0.70, "end": 1.05, "word": "the"},
+    {"start": 1.05, "end": 2.10, "word": "horizon."},
+    {"start": 2.30, "end": 2.95, "word": "Light"},
+    {"start": 2.95, "end": 3.62, "word": "changes"},
+    {"start": 3.62, "end": 4.85, "word": "everything."}
+  ]
+}
