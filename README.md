@@ -4,22 +4,22 @@
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Latest Release](https://img.shields.io/github/v/release/kadenlipin13-cmyk/shortskit)](https://github.com/kadenlipin13-cmyk/shortskit/releases)
 
-**Edit a vertical video on your desktop or automate a batch of shorts with Python.**
+**Edit a vertical video on your desktop, direct it with built-in offline AI, or automate batches with Python.**
 
 ShortsKit is an open-source editor and rendering toolkit for YouTube Shorts,
-TikToks and Instagram Reels. Preview, speech recognition and export run locally.
-No account, paid API or subscription is required.
+TikToks and Instagram Reels. Preview, local AI analysis, speech recognition and
+export all run locally. No account, paid API or subscription is required.
 
 [GitHub Releases](https://github.com/kadenlipin13-cmyk/shortskit/releases) ·
-[Studio guide](docs/studio.md) · [CLI quickstart](#first-render) ·
-[Development](docs/development.md) · [MIT license](LICENSE)
+[Built-in local AI](#built-in-local-ai) · [Studio guide](docs/studio.md) ·
+[CLI quickstart](#first-render) · [Development](docs/development.md) · [MIT license](LICENSE)
 
 ![ShortsKit Studio with a live vertical preview, caption styling and the four-track timeline](docs/studio-dark.png)
 
 ## Get the desktop app
 
 1. Get the **Apple silicon Mac .dmg** or **Windows x64 .exe** from the
-   [v0.2.0 release](https://github.com/kadenlipin13-cmyk/shortskit/releases/tag/v0.2.0).
+   [v0.3.0 release](https://github.com/kadenlipin13-cmyk/shortskit/releases/tag/v0.3.0).
    Drag Studio to Applications on Mac or run Setup on Windows.
 2. Install a full **FFmpeg 6.1+** build with ffprobe, libass, libx264 and AAC.
    The [setup guide](docs/studio.md#installation) covers both platforms.
@@ -79,11 +79,11 @@ with `ffprobe`, libass, libx264 and AAC. Make sure both executables are on your 
 | Other Linux distributions | Install FFmpeg, ffprobe and a font such as Liberation Sans through your distribution. |
 
 For the CLI alone, download the **.whl** file from [GitHub Releases](https://github.com/kadenlipin13-cmyk/shortskit/releases).
-Run `python -m pip install shortskit-0.2.0-py3-none-any.whl` in the download
+Run `python -m pip install shortskit-0.3.0-py3-none-any.whl` in the download
 folder using an activated virtual environment. Run `shortskit doctor` to check FFmpeg.
 
 For the **examples**, use Git to clone the repository as shown below. You can
-also extract the **shortskit-0.2.0.tar.gz** source distribution, enter its
+also extract the **shortskit-0.3.0.tar.gz** source distribution, enter its
 directory and start at the virtual environment step. Substitute `python3` or
 `py` for `python` if needed.
 
@@ -181,8 +181,9 @@ animation = "pop"
 | Task | How it works |
 | --- | --- |
 | Change the look | Reuse a [template](examples/studio/dusk.toml) or override its font, outline, colors, size, placement and animation. |
-| Change backgrounds | Provide stills or video clips in scene order. Short clips loop and the frame is center-cropped. |
-| Synchronize a mix | Narration starts at zero. Place each effect at a timestamp or use `scene = 2` to follow a cut automatically. |
+| Change backgrounds | Provide stills or video clips in scene order. Short clips loop, with smart-focus framing (`scene_focus`) and camera motion (`zoom_in`, `zoom_out`, `pan_left`, `pan_right`, `punch`). |
+| Synchronize a mix | Narration starts at zero. Place effects at timestamps or `scene = 2`, enable `ducking = true` to auto-duck FX under narration, and use `voice_polish = true`. |
+| Direct with AI | Run `shortskit ai analyze` or `shortskit ai direct` to score retention, highlight power words, and add motion locally. |
 | Find mistakes | `check` rejects overlapping cues, missing files, invalid settings, words shorter than one frame and incompatible audio durations. |
 | Export | `render` burns in captions, encodes H.264 with optional AAC, and verifies the file before publishing it. |
 

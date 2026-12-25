@@ -7,14 +7,14 @@ is needed to edit or export.
 
 ## Installation
 
-Use the **Assets** section of the [Studio release](https://github.com/kadenlipin13-cmyk/shortskit/releases/tag/v0.2.0).
+Use the **Assets** section of the [Studio release](https://github.com/kadenlipin13-cmyk/shortskit/releases/tag/v0.3.0).
 Choose the file for your computer. The source archives and Python wheel
 are for developers.
 
 | System | File | Installation |
 | --- | --- | --- |
-| Mac with Apple silicon | ShortsKit-Studio-0.2.0-macOS-arm64.dmg | Open the disk image, drag **ShortsKit Studio** to Applications, eject the disk and start the copy in Applications. |
-| Windows x64 | ShortsKit-Studio-0.2.0-Windows-x64.exe | Run Setup, choose an installation folder, then open **ShortsKit Studio** from Start. |
+| Mac with Apple silicon | ShortsKit-Studio-0.3.0-macOS-arm64.dmg | Open the disk image, drag **ShortsKit Studio** to Applications, eject the disk and start the copy in Applications. |
+| Windows x64 | ShortsKit-Studio-0.3.0-Windows-x64.exe | Run Setup, choose an installation folder, then open **ShortsKit Studio** from Start. |
 
 The Mac app has an ad hoc signature and is unnotarized. The Windows installer
 is unsigned. Your system may show an unknown developer warning or prevent

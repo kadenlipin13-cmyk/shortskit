@@ -1,6 +1,6 @@
 # Security policy
 
-Security fixes target the latest released minor series, currently 0.2.x.
+Security fixes target the latest released minor series, currently 0.3.x.
 Use a maintained Python and patched FFmpeg build. FFmpeg and installed
 fonts are external dependencies.
 
@@ -35,3 +35,7 @@ it. Configure only trusted native tools in Media setup. The desktop app
 loads Qt playback libraries and PocketSphinx locally. Keep these updated
 by rebuilding or installing an updated desktop package. Review the
 [dependency notices](packaging/licenses/NOTICES.md) when packaging.
+
+ShortsKit's built-in AI runs strictly locally using Python's standard library
+with no network calls. The optional Ollama bridge strictly restricts requests
+to loopback hosts (`127.0.0.1`, `localhost`, and `::1`) and rejects remote URLs.
