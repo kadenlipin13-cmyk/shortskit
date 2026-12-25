@@ -173,3 +173,49 @@ def test_project_save_through_symlinked_dir(tmp_path):
     path = link_dir / "Edit.shortskit"
     e.save(path)
     assert Edit.load(path) == e
+
+
+def test_clip_motion_focus_emphasis_roundtrip_and_v02_compat(tmp_path):
+    src = tmp_path / "scene.png"
+    src.touch()
+    e = Edit(
+        words=[Cue(0, 400, "Never", True), Cue(400, 800, "blink", False)],
+        style=PRESETS["Pulse"][0],
+        settings=PRESETS["Cinema"][1],
+    )
+    e.add("video", Clip(str(src.resolve()), 800, motion="zoom_in", focus=0.25))
+    path = tmp_path / "v03.shortskit"
+    e.save(path)
+    assert Edit.load(path) == e
+
+    # Backward compatibility: v0.2.0 project JSON missing emphasis, motion, focus, ducking, accent_color
+    legacy = tmp_path / "legacy.shortskit"
+    legacy.write_text(
+        json.dumps(
+            {
+                "format": "shortskit/1",
+                "script": "Hello",
+                "limit": 8,
+                "wpm": 150,
+                "assets": ["scene.png"],
+                "video": [{"path": 0, "length": 1000, "start": 0, "gain": 1.0}],
+                "voice": [],
+                "fx": [],
+                "words": [{"start": 0, "end": 500, "text": "Hello"}],
+                "style": {
+                    "font": "Arial",
+                    "size": 120,
+                    "color": "#FFFFFF",
+                    "outline_color": "#101322",
+                    "outline": 4,
+                    "position": "lower",
+                    "animation": "pop",
+                },
+                "settings": {"fps": 30, "crf": 18, "transition": "cut", "fade_ms": 100},
+            }
+        )
+    )
+    loaded = Edit.load(legacy)
+    assert loaded.video[0].motion == "none" and loaded.video[0].focus == 0.5
+    assert loaded.words[0].emphasis is False
+    assert loaded.settings.ducking is False and loaded.style.caption_mode == "single"

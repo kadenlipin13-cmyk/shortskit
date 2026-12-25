@@ -158,6 +158,24 @@ def verify(app, folder: Path):
         require(window.edit.video[0].length == 1250, "Resize failed")
         window.remove_btn.click()
         require(len(window.edit.video) == 1, "Delete failed")
+        window.demo()
+        wait(lambda: window.preview_ready, "AI check example")
+        window.auto_direct()
+        require(
+            any(w.emphasis for w in window.edit.words), "Auto-Direct did not mark power words"
+        )
+        require(
+            any(c.motion != "none" for c in window.edit.video),
+            "Auto-Direct did not assign camera motion",
+        )
+        require(
+            window.ai_report is not None and 0 <= window.ai_report.score <= 100,
+            "Retention report missing",
+        )
+        window.cycle_safe_zone()
+        require(window.viewer.safe_zone == "shorts", "Safe-zone toggle failed")
+        window.back.click()
+        require(all(not w.emphasis for w in window.edit.words), "Undo after Auto-Direct failed")
         window.close()
         (folder / "passed.txt").write_text(
             "Studio installation, playback, timeline, transcription, save, 1080p and 4K passed.\n"

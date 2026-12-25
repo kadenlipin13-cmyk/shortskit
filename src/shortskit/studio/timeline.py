@@ -139,12 +139,25 @@ class Timeline(QWidget):
                         p.fillRect(rect, QColor(0, 0, 0, 50))
                     p.setPen(Qt.white)
                     p.drawText(
-                        rect.adjusted(9, 0, -4, 0),
+                        rect.adjusted(9, 4, -4, 0),
                         Qt.AlignVCenter,
                         f"{i + 1:02}  {self.win.filename(clip.path)}",
                     )
+                    report = getattr(self.win, "ai_report", None)
+                    if report and i < len(report.scene_scores):
+                        score = report.scene_scores[i]
+                        heat = (
+                            "#53DCBF"
+                            if score >= 80
+                            else "#FFD166"
+                            if score >= 60
+                            else "#FF5E5B"
+                        )
+                        p.fillRect(QRect(rect.x(), top, rect.width(), 4), QColor(heat))
                 elif lane == "words":
-                    p.setPen(QColor("#F5E8FF"))
+                    if clip.emphasis:
+                        p.fillRect(rect, QColor("#5C4813"))
+                    p.setPen(QColor("#FFE780" if clip.emphasis else "#F5E8FF"))
                     p.drawText(rect.adjusted(5, 0, -3, 0), Qt.AlignVCenter, clip.text)
                 else:
                     data = self.win.info.get(clip.path)
@@ -159,8 +172,21 @@ class Timeline(QWidget):
                             )
                             amp = min((h - 6) // 2, round(level * clip.gain * (h - 6) / 2))
                             p.drawLine(x, rect.center().y() - amp, x, rect.center().y() + amp)
+                    if data and data.beats:
+                        p.setPen(QPen(QColor("#FFE780"), 1, Qt.DashLine))
+                        for beat_ms in data.beats:
+                            if beat_ms > clip.length:
+                                break
+                            bx = self.x(a + beat_ms)
+                            if rect.left() <= bx <= rect.right():
+                                p.drawLine(bx, rect.top() + 2, bx, rect.bottom() - 2)
                 p.setBrush(Qt.NoBrush)
-                p.setPen(QPen(QColor(c["accent"] if selected else tone), 2 if selected else 1))
+                border = (
+                    c["accent"]
+                    if selected
+                    else ("#FFE780" if lane == "words" and clip.emphasis else tone)
+                )
+                p.setPen(QPen(QColor(border), 2 if selected else 1))
                 p.drawRoundedRect(rect.adjusted(1, 1, -1, -1), 4, 4)
                 if selected and lane in ("words", "video"):
                     p.drawLine(rect.right() - 5, top + 9, rect.right() - 5, rect.bottom() - 9)

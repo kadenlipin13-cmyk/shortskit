@@ -1,8 +1,8 @@
-# ShortsKit Studio 0.2.0
+# ShortsKit Studio 0.3.0
 
 ShortsKit code and example media are distributed under the MIT license in
 ShortsKit.txt. Source and build instructions are at
-https://github.com/kadenlipin13-cmyk/shortskit/tree/v0.2.0.
+https://github.com/kadenlipin13-cmyk/shortskit/tree/v0.3.0.
 
 - CPython 3.11 is distributed under the PSF license. See Python.txt.
 - PocketSphinx 5.1.1 includes Carnegie Mellon University and other contributors'

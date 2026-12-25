@@ -163,3 +163,56 @@ def test_missing_background(config):
     path.write_text('captions="text.vtt"\nbackgrounds=["absent.png"]')
     with pytest.raises(ShortsError, match="Missing background"):
         project(path)
+
+
+@pytest.mark.parametrize(
+    "animation,tag,expect_accent",
+    [("bounce", "fscx114", False), ("karaoke", r"\1c", True)],
+)
+def test_kinetic_animations(config, animation, tag, expect_accent):
+    p = project(
+        config(
+            f'[style]\nanimation="{animation}"\naccent_color="#FF5E5B"',
+            "00:00.000 --> 00:00.800\nWatch now",
+        )
+    )
+    script = ass(p)
+    assert tag in script
+    if expect_accent:
+        assert "&H005B5EFF" in script
+
+
+def test_highlight_mode_and_emphasis(config, tmp_path):
+    (tmp_path / "words.json").write_text(
+        '[{"start":0,"end":0.4,"text":"Never","emphasis":true},'
+        '{"start":0.4,"end":0.8,"text":"blink"}]'
+    )
+    image = (tmp_path / "bg.png").as_posix()
+    (tmp_path / "bg.png").touch()
+    toml = tmp_path / "h.toml"
+    toml.write_text(
+        f'captions="words.json"\nbackgrounds=["{image}"]\n'
+        '[style]\ncaption_mode="highlight"\naccent_color="#00FF88"\n'
+    )
+    script = ass(project(toml))
+    assert r"\alpha&H55&" in script and "&H0088FF00" in script
+
+
+def test_motion_focus_ducking_and_polish_graph(config, tmp_path):
+    (tmp_path / "v.wav").touch()
+    (tmp_path / "fx.wav").touch()
+    p = project(
+        config(
+            'narration="v.wav"\nscene_motion=["zoom_in","pan_left"]\nscene_focus=[0.25,0.75]\n'
+            '[[effects]]\nat=0.1\npath="fx.wav"\n'
+            "[video]\nducking=true\nvoice_polish=true\n",
+            "00:00.000 --> 00:00.800\nOne. Two.",
+        )
+    )
+    _, filters = graph(p)
+    assert "zoompan=" in filters
+    assert "crop=" in filters and "max(0" in filters
+    assert "sidechaincompress=" in filters
+    assert "highpass=f=80" in filters and "acompressor=" in filters
+    p2 = project(config('scene_motion=["punch"]\nscene_focus=[0.2]'))
+    assert "scale=1208:2150" in graph(p2)[1]

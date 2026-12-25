@@ -1,7 +1,7 @@
 [Setup]
 AppId=ShortsKitStudio
 AppName=ShortsKit Studio
-AppVersion=0.2.0
+AppVersion=0.3.0
 AppPublisher=ShortsKit contributors
 AppPublisherURL=https://github.com/kadenlipin13-cmyk/shortskit
 DefaultDirName={localappdata}\Programs\ShortsKit Studio
@@ -14,7 +14,7 @@ Compression=lzma2/fast
 SolidCompression=yes
 UninstallDisplayIcon={app}\ShortsKit Studio.exe
 OutputDir=..\artifacts
-OutputBaseFilename=ShortsKit-Studio-0.2.0-Windows-x64
+OutputBaseFilename=ShortsKit-Studio-0.3.0-Windows-x64
 InfoBeforeFile=windows.txt
 
 [Files]

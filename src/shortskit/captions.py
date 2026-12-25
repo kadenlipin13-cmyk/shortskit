@@ -20,6 +20,7 @@ class Cue:
     start: int
     end: int
     text: str
+    emphasis: bool = False
 
 
 def seconds(value: object, field: str) -> int:
@@ -41,7 +42,9 @@ def checked(cues: Iterable[Cue]) -> list[Cue]:
             raise ShortsError(f"Cue {i} has no text")
         if re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff]", cue.text):
             raise ShortsError(f"Invalid character in cue {i}")
-        result.append(Cue(cue.start, cue.end, " ".join(cue.text.split())))
+        if type(cue.emphasis) is not bool:
+            raise ShortsError(f"Cue {i} emphasis must be true or false")
+        result.append(Cue(cue.start, cue.end, " ".join(cue.text.split()), cue.emphasis))
     if not result:
         raise ShortsError("No captions found")
     return result
@@ -59,10 +62,14 @@ def _json(data: str) -> Iterable[Cue]:
     for i, row in enumerate(rows, 1):
         if not isinstance(row, dict):
             raise ShortsError(f"Expected object for cue {i}")
+        emphasis = row.get("emphasis", False)
+        if type(emphasis) is not bool:
+            raise ShortsError(f"Cue {i} emphasis must be true or false")
         yield Cue(
             seconds(row.get("start"), f"Cue {i} start"),
             seconds(row.get("end"), f"Cue {i} end"),
             row.get("text", row.get("word")),
+            emphasis,
         )
 
 
@@ -120,14 +127,13 @@ def dump(cues: Iterable[Cue], ext: str) -> str:
     ext = ext.lower()
     items = checked(cues)
     if ext == ".json":
-        return (
-            json.dumps(
-                [{"start": c.start / 1000, "end": c.end / 1000, "text": c.text} for c in items],
-                ensure_ascii=False,
-                indent=2,
-            )
-            + "\n"
-        )
+        rows = []
+        for c in items:
+            row = {"start": c.start / 1000, "end": c.end / 1000, "text": c.text}
+            if c.emphasis:
+                row["emphasis"] = True
+            rows.append(row)
+        return json.dumps(rows, ensure_ascii=False, indent=2) + "\n"
     if ext not in FORMATS:
         raise ShortsError("Choose a .srt, .vtt or .json output")
     vtt = ext == ".vtt"
@@ -154,7 +160,7 @@ def words(cues: Iterable[Cue], *, limit: int = 100_000) -> list[Cue]:
         for i, token in enumerate(tokens):
             a = cue.start + (cue.end - cue.start) * i // n
             b = cue.start + (cue.end - cue.start) * (i + 1) // n
-            result.append(Cue(a, b, token))
+            result.append(Cue(a, b, token, cue.emphasis))
     return result
 
 
@@ -164,26 +170,40 @@ def scenes(tokens: list[Cue], limit: int) -> list[Cue]:
         raise ShortsError("max_words must be between 1 and 200")
     result = []
     group = []
+    group_emph = False
     for i, c in enumerate(tokens):
         group.append(c.text)
         if len(group) == 1:
             start = c.start
+            group_emph = c.emphasis
+        else:
+            group_emph = group_emph and c.emphasis
         if (
             len(group) >= limit
             or i + 1 == len(tokens)
             or tokens[i + 1].start - c.end >= 650
             or c.text.rstrip("\"'”’)]").endswith((".", "!", "?", "。", "！", "？"))
         ):
-            result.append(Cue(start, c.end, " ".join(group)))
+            result.append(Cue(start, c.end, " ".join(group), group_emph))
             group = []
     return result
+
+
+def _parse_emphasis(token: str) -> tuple[str, bool]:
+    """Unwrap inline *word* markers while preserving surrounding punctuation."""
+    match = re.fullmatch(r"([\"'“‘(\[]*)\*([^\s*]+)\*([.,!?;:…\"'”’)\]]*)", token)
+    if match:
+        return "".join(match.groups()), True
+    return token, False
 
 
 def split_script(text: str, wpm: int, limit: int) -> list[Cue]:
     if not 30 <= wpm <= 400:
         raise ShortsError("wpm must be between 30 and 400")
     tokens = text.split()
+    parsed = [_parse_emphasis(t) for t in tokens]
     timeline = checked(
-        Cue(i * 60000 // wpm, (i + 1) * 60000 // wpm, t) for i, t in enumerate(tokens)
+        Cue(i * 60000 // wpm, (i + 1) * 60000 // wpm, word, emph)
+        for i, (word, emph) in enumerate(parsed)
     )
     return scenes(timeline, limit)

@@ -99,12 +99,28 @@ scene on the ruler and click **Align to current scene**. Alignment is a
 one-time move. The last visual extends to cover longer captions or audio.
 The speaker icon controls preview audio only.
 
-**Style the whole edit.** Choose a local font, size, text and outline
-colors, placement, and Pop, Rise, Fade or None. In Clip, choose Cut or
-Dip through black and set the fade duration. Each scene needs room for
-two fades. **Save style** writes a reusable .skstyle template with caption
-and video settings. **Load style** applies it to another project. The sun
-or moon button changes the interface theme.
+**Built-in Local AI.** Open the **AI** tab to inspect your project's live
+retention score (0–100 + grade), WPM, average cut length, loop-seam score,
+power words, title ideas and hook tips. Click **Auto-Direct** to automatically
+highlight power words, assign dynamic camera motion (`zoom_in`, `punch`,
+`pan_left`, `pan_right`, `zoom_out`), apply smart-focus framing from image/video
+saliency, snap cuts to detected audio beats, and enable voice polish and
+FX auto-ducking. Everything runs locally on your computer with zero cloud calls
+and can be undone in one step. You can also query a local Ollama server
+(`127.0.0.1:11434` only) via **Local LLM**.
+
+**Safe zones & loop seam.** Use the safe-zone button below the preview to
+cycle through YouTube Shorts, TikTok and Instagram Reels UI overlays so captions
+never hide behind buttons or descriptions. Toggle **Loop seam** to jump to the
+last 1.5 seconds and preview how the ending wraps back to 0:00.
+
+**Style the whole edit.** Choose a local font, size, text, outline and accent
+colors, placement, caption mode (`Single` or 3-word `Highlight`), and `Pop`,
+`Rise`, `Fade`, `Bounce`, `Karaoke` or `None`. Mark any selected word as a
+**Power word** to pop it in the accent color. In **Clip**, set per-scene camera
+**Motion**, horizontal **Focus** (0–100%), **Auto-duck FX**, **Voice polish**,
+and `Cut` or `Dip` transitions. Try the **Pulse** or **Cinema** presets for
+instant kinetic styles.
 
 **Save and reopen.** File → Save writes a .shortskit project with references
 to the original files. Keep your media with the project. Use File → Open

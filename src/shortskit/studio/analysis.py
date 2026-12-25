@@ -6,9 +6,9 @@ from array import array
 from dataclasses import dataclass
 from pathlib import Path
 
-from shortskit import ShortsError
+from shortskit import ShortsError, ai
 from shortskit.captions import Cue, checked
-from shortskit.media import AUDIO, IMAGE, MOVIE, executable, input_args, probe
+from shortskit.media import AUDIO, IMAGE, MOVIE, decode_rgb_frame, executable, input_args, probe
 
 from .model import MAX, require
 
@@ -20,6 +20,8 @@ class Media:
     thumbnail: bytes = b""
     peaks: tuple = ()
     sound_ms: int = 0
+    focus_x: float = 0.5
+    beats: tuple = ()
 
 
 def decode(path, kind, options):
@@ -56,8 +58,8 @@ def pcm(path, rate):
     )
 
 
-def waveform(path):
-    values = array("h", pcm(path, 8000))
+def _waveform_from_pcm(raw):
+    values = array("h", raw)
     if sys.byteorder == "big":
         values.byteswap()
     peaks = []
@@ -66,6 +68,10 @@ def waveform(path):
         peaks.append(max(max(part), -min(part)))
     maximum = max(max(peaks, default=0), 1)
     return tuple((v / maximum) ** 0.65 for v in peaks)
+
+
+def waveform(path):
+    return _waveform_from_pcm(pcm(path, 8000))
 
 
 def inspect(path):
@@ -93,6 +99,11 @@ def inspect(path):
                 "png",
             ],
         )
+        try:
+            rgb = decode_rgb_frame(path, 160, 90)
+            info.focus_x = ai.detect_focus_x(rgb, 160, 90)
+        except ShortsError:
+            info.focus_x = 0.5
     if not image:
         try:
             info.sound_ms = probe(path, "audio")["ms"]
@@ -102,7 +113,9 @@ def inspect(path):
         if not video:
             info.length = info.sound_ms
         if info.sound_ms and info.sound_ms <= MAX:
-            info.peaks = waveform(path)
+            raw_audio = pcm(path, 8000)
+            info.peaks = _waveform_from_pcm(raw_audio)
+            info.beats = tuple(ai.detect_beats(raw_audio, 8000))
     return info
 
 

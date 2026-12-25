@@ -47,6 +47,7 @@ class Viewer(QWidget):
     def __init__(self):
         super().__init__()
         self.frame = QPixmap()
+        self.safe_zone = "off"
         self.setMinimumSize(180, 190)
         self.setStyleSheet("background:transparent")
 
@@ -74,6 +75,33 @@ class Viewer(QWidget):
             p.drawText(box, Qt.AlignCenter, "9:16")
         else:
             p.drawPixmap(box, self.frame)
+        if self.safe_zone != "off":
+            bottom_pct = {"shorts": 0.22, "tiktok": 0.24, "reels": 0.20}.get(
+                self.safe_zone, 0.22
+            )
+            top_h = round(box.height() * 0.10)
+            bot_h = round(box.height() * bottom_pct)
+            side_w = round(box.width() * 0.16)
+            side_h = round(box.height() * 0.42)
+            shade = QColor(255, 94, 91, 68)
+            p.setPen(Qt.NoPen)
+            p.setBrush(shade)
+            p.drawRect(QRect(box.left(), box.top(), box.width(), top_h))
+            p.drawRect(QRect(box.left(), box.bottom() - bot_h + 1, box.width(), bot_h))
+            p.drawRect(
+                QRect(
+                    box.right() - side_w + 1,
+                    box.bottom() - bot_h - side_h + 1,
+                    side_w,
+                    side_h,
+                )
+            )
+            p.setPen(QColor("#FFD166"))
+            p.drawText(
+                box.adjusted(8, 6, -8, -6),
+                Qt.AlignTop | Qt.AlignHCenter,
+                f"{self.safe_zone.upper()} SAFE ZONE",
+            )
         p.end()
 
 

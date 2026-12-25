@@ -1,6 +1,7 @@
 """Editable timeline, JSON interchange, and adapter for ShortsKit's renderer."""
 
 import json
+import math
 import os
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
@@ -9,7 +10,7 @@ from shortskit import ShortsError, captions
 from shortskit.captions import Cue
 from shortskit.files import read, staged
 from shortskit.media import AUDIO, IMAGE, MOVIE
-from shortskit.project import Project, Style, Track, Video, _gain, _integer, _settings
+from shortskit.project import MOTIONS, Project, Style, Track, Video, _gain, _integer, _settings
 
 MAX = 600_000
 MIN = 100
@@ -27,6 +28,31 @@ PRESETS = {
         Style(size=162, color="#FFBE66", position="upper", animation="rise", outline=8),
         Video(),
     ),
+    "Pulse": (
+        Style(
+            size=142,
+            color="#FFFFFF",
+            accent_color="#FF5E5B",
+            outline=5,
+            position="center",
+            animation="bounce",
+            caption_mode="highlight",
+        ),
+        Video(transition="cut", motion="punch"),
+    ),
+    "Cinema": (
+        Style(
+            font="Georgia",
+            size=128,
+            color="#F4F1DE",
+            accent_color="#E9C46A",
+            outline=3,
+            position="lower",
+            animation="karaoke",
+            caption_mode="single",
+        ),
+        Video(transition="dip", fade_ms=120, motion="zoom_in", ducking=True, voice_polish=True),
+    ),
 }
 
 
@@ -36,6 +62,8 @@ class Clip:
     length: int
     start: int = 0
     gain: float = 1.0
+    motion: str = "none"
+    focus: float = 0.5
 
     @property
     def end(self):
@@ -150,6 +178,13 @@ class Edit:
                 _integer(clip.length, "Clip length", MIN if lane == "video" else 1, MAX)
                 _integer(clip.start, "Clip position", 0, MAX)
                 _gain(clip.gain)
+                require(clip.motion in MOTIONS, f"Unknown clip motion: {clip.motion}")
+                require(
+                    type(clip.focus) in (int, float)
+                    and math.isfinite(clip.focus)
+                    and 0.0 <= clip.focus <= 1.0,
+                    "Clip focus must be between 0 and 1",
+                )
         require(self.duration <= MAX, "Studio supports up to ten minutes per project")
 
     def compile(self):
@@ -171,8 +206,11 @@ class Edit:
             shots,
             [Path(c.path) for c in self.video],
             None,
-            [Track(Path(c.path), c.start, c.gain) for c in self.voice + self.fx],
+            [Track(Path(c.path), c.start, c.gain, "voice") for c in self.voice]
+            + [Track(Path(c.path), c.start, c.gain, "effect") for c in self.fx],
             self.duration,
+            tuple(c.motion for c in self.video),
+            tuple(float(c.focus) for c in self.video),
         )
 
     def template(self):
@@ -191,6 +229,13 @@ class Edit:
         for key in ("video", "voice", "fx"):
             for c in data[key]:
                 c["path"] = self.assets.index(c["path"])
+                if c["motion"] == "none":
+                    c.pop("motion")
+                if abs(c["focus"] - 0.5) < 1e-4:
+                    c.pop("focus")
+        for w in data["words"]:
+            if not w["emphasis"]:
+                w.pop("emphasis")
 
         base = path.parent.resolve()
 

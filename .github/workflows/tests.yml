@@ -79,7 +79,7 @@ jobs:
           & $iscc /Qp packaging\windows.iss
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $app = "$env:RUNNER_TEMP\Studio Installed"
-          $installer = Resolve-Path artifacts\ShortsKit-Studio-0.2.0-Windows-x64.exe
+          $installer = Resolve-Path artifacts\ShortsKit-Studio-0.3.0-Windows-x64.exe
           $job = Start-Process -FilePath $installer.Path -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$app`"" -Wait -PassThru
           if ($job.ExitCode) { exit $job.ExitCode }
           python packaging/verify.py "$app\ShortsKit Studio.exe"

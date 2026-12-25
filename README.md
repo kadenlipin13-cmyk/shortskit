@@ -32,11 +32,25 @@ The desktop installers include Python and the English speech model.
 
 | In Studio | What you can do |
 | --- | --- |
-| Media and timeline | Drop images, videos, voice and effects onto four tracks. Reorder scenes and align sounds using waveforms. |
-| Script | Estimate scenes from text, transcribe spoken English offline, or import SRT, VTT and JSON. Check automatic captions by ear. |
-| Captions and clips | Edit individual words, timing, type, outline, color and animation. Save a template with cuts or dips through black. |
-| Projects | Undo and redo, switch themes and reopen .shortskit files. Keep the original media with the project. |
+| Media and timeline | Drop images, videos, voice and effects onto four tracks. Reorder scenes, view retention heatmaps and beat markers, and align sounds using waveforms. |
+| Built-in Local AI | Score pacing, hooks, safe zones and loop seams offline. One-click **Auto-Direct** marks power words, adds camera motion, tracks subject focus and enables audio polish. |
+| Script | Estimate scenes from text (with `*emphasis*` markers), transcribe spoken English offline, or import SRT, VTT and JSON. Check automatic captions by ear. |
+| Captions and clips | Switch between Single and 3-word Highlight modes, Pop/Rise/Fade/Bounce/Karaoke animations, accent colors, smart-focus zoom/pan motion and Auto-duck FX. |
+| Projects | Undo and redo, switch themes, preview Shorts/TikTok/Reels safe zones and loop seams, and reopen .shortskit files with original media intact. |
 | Preview and delivery | Scrub a 360 × 640 playback copy. Export 1080 × 1920 or 2160 × 3840 MP4 from the originals. |
+
+## Built-in local AI
+
+ShortsKit runs its own offline AI director using pure Python — no cloud upload,
+API key or subscription required. Optionally connect a strictly local
+[Ollama](https://ollama.com) server (`127.0.0.1:11434` only) for extra hook and
+title ideas.
+
+```sh
+shortskit ai analyze examples/studio/project.toml
+shortskit ai direct examples/studio/project.toml -o renders/directed.toml
+shortskit ai beats voice.wav
+```
 
 ## Automate with the CLI
 
