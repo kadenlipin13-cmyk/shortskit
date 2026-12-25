@@ -1,0 +1,14 @@
+[style]
+font = "Arial"
+size = 110
+color = "#FFF3BD"
+outline_color = "#12132E"
+outline = 5
+animation = "pop"
+position = "lower"
+
+[video]
+fps = 30
+crf = 18
+transition = "dip"
+fade_ms = 140
