@@ -26,7 +26,7 @@ jobs:
         python: ['3.11', '3.14']
         # Share one Apple silicon allocation and FFmpeg install between both suites.
         include:
-          - os: macos-15
+          - os: macos-latest
             python: '3.11'
             extra: ' + 3.14'
     steps:
