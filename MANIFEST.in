@@ -1,4 +1,6 @@
 include CHANGELOG.md CONTRIBUTING.md CODE_OF_CONDUCT.md SECURITY.md
-recursive-include docs *.md *.jpg
+recursive-include docs *.md *.jpg *.png
 recursive-include examples *.png *.mp4 *.txt *.srt *.toml *.json
 recursive-include tests *.py
+recursive-include packaging *.py *.iss *.sh *.md *.txt
+include packaging/studio.spec

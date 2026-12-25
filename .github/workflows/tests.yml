@@ -10,16 +10,21 @@ permissions:
 
 jobs:
   test:
-    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}${{ matrix.extra || '' }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 35
     env:
       SHORTSKIT_REQUIRE_FFMPEG: "1"
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-latest, macos-latest]
+        os: [ubuntu-24.04, windows-latest]
         python: ['3.11', '3.14']
+        # Share one Apple silicon allocation and FFmpeg install between both suites.
+        include:
+          - os: macos-15
+            python: '3.11'
+            extra: ' + 3.14'
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -38,7 +43,7 @@ jobs:
       - name: Install FFmpeg with libass on macOS
         if: runner.os == 'macOS'
         run: |
-          brew install ffmpeg-full
+          HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install ffmpeg-full
           echo "$(brew --prefix ffmpeg-full)/bin" >> "$GITHUB_PATH"
       - run: python -m pip install ".[dev]"
       - run: python -m pip check
@@ -50,15 +55,63 @@ jobs:
         if: runner.os == 'Linux'
         run: python -m build
 
+      - name: Install Studio build tools
+        if: runner.os != 'Linux' && matrix.python == '3.11'
+        run: |
+          python -m pip install ".[studio]" pyinstaller==6.22.3
+          python -m pip check
+          python packaging/freeze.py
+      - name: Build, mount and exercise macOS installer
+        if: runner.os == 'macOS' && matrix.python == '3.11'
+        run: |
+          bash packaging/macos.sh "$RUNNER_TEMP"
+          python packaging/verify.py "$RUNNER_TEMP/ShortsKit Studio.app/Contents/MacOS/ShortsKit Studio"
+      - name: Build, install and exercise Windows installer
+        if: runner.os == 'Windows' && matrix.python == '3.11'
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { choco install innosetup --yes --no-progress }
+          & $iscc /Qp packaging\windows.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $app = "$env:RUNNER_TEMP\Studio Installed"
+          $installer = Resolve-Path artifacts\ShortsKit-Studio-0.2.0-Windows-x64.exe
+          $job = Start-Process -FilePath $installer.Path -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$app`"" -Wait -PassThru
+          if ($job.ExitCode) { exit $job.ExitCode }
+          python packaging/verify.py "$app\ShortsKit Studio.exe"
+      - name: Set up the second Mac Python version
+        if: runner.os == 'macOS'
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.14'
+      - name: Test the CLI and model on macOS with Python 3.14
+        if: runner.os == 'macOS'
+        run: |
+          python -m pip install ".[dev]"
+          python -m pip check
+          shortskit doctor
+          python -m ruff check .
+          python -m ruff format --check .
+          python -m pytest --cov=shortskit --cov-report=term-missing --cov-fail-under=85
+      - name: Preserve tested installers
+        if: runner.os != 'Linux' && matrix.python == '3.11'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: studio-${{ runner.os }}
+          path: artifacts/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
   publish:
-    name: Publish ShortsKit v0.1.0
+    name: Publish ShortsKit v0.2.0
     needs: test
-    # One-time release from the initial main branch. Never publish from PRs or later pushes.
+    # One-time release from the v0.1.0 main branch. Never publish from PRs or later pushes.
     if: >-
       github.event_name == 'push' &&
       github.repository == 'kadenlipin13-cmyk/shortskit' &&
       github.ref == 'refs/heads/main' &&
-      github.event.before == 'b503927f866849c146bdb145cb7f48441d6c99f4'
+      github.event.before == '1f5ec3b77c59b45bf53cbedd0ad9d3269bd688d3'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     permissions:
@@ -78,23 +131,33 @@ jobs:
           python -m build
           python -m venv "$RUNNER_TEMP/wheel"
           source "$RUNNER_TEMP/wheel/bin/activate"
-          python -m pip install --no-index dist/shortskit-0.1.0-py3-none-any.whl
+          python -m pip install --no-index dist/shortskit-0.2.0-py3-none-any.whl
           python -m pip check
-          test "$(shortskit --version)" = "0.1.0"
+          test "$(shortskit --version)" = "0.2.0"
           shortskit doctor
-          tar -xzf dist/shortskit-0.1.0.tar.gz -C "$RUNNER_TEMP"
-          cd "$RUNNER_TEMP/shortskit-0.1.0"
+          tar -xzf dist/shortskit-0.2.0.tar.gz -C "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP/shortskit-0.2.0"
           shortskit render examples/studio/project.toml -o renders/horizon.mp4
           python -m venv "$RUNNER_TEMP/source"
           source "$RUNNER_TEMP/source/bin/activate"
           python -m pip install .
           shortskit check examples/studio/project.toml
           shortskit render examples/quickstart/project.toml -o renders/quickstart.mp4
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: studio-*
+          path: artifacts
+          merge-multiple: true
       - name: Publish the verified packages at the tested commit
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
-          gh release create v0.1.0 --target "$GITHUB_SHA" \
-            --title "ShortsKit v0.1.0" --notes-file docs/release-0.1.0.md \
-            dist/shortskit-0.1.0-py3-none-any.whl dist/shortskit-0.1.0.tar.gz
+          test -s artifacts/ShortsKit-Studio-0.2.0-macOS-arm64.dmg
+          test -s artifacts/ShortsKit-Studio-0.2.0-Windows-x64.exe
+          (cd artifacts && sha256sum *.dmg *.exe) > SHA256SUMS.txt
+          (cd dist && sha256sum *.whl *.tar.gz) >> SHA256SUMS.txt
+          gh release create v0.2.0 --target "$GITHUB_SHA" \
+            --title "ShortsKit Studio v0.2.0" --notes-file docs/release-0.2.0.md \
+            artifacts/*.dmg artifacts/*.exe SHA256SUMS.txt docs/studio-*.png docs/studio.md \
+            dist/shortskit-0.2.0-py3-none-any.whl dist/shortskit-0.2.0.tar.gz

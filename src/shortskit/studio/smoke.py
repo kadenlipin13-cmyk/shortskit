@@ -1,0 +1,168 @@
+"""Exercise an installed application through its actual widgets and renderer."""
+
+import hashlib
+import time
+import traceback
+import wave
+from pathlib import Path
+
+from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
+from PySide6.QtGui import QDropEvent
+from PySide6.QtTest import QTest
+
+from shortskit.media import probe
+
+from .model import Edit, require
+
+
+def verify(app, folder: Path):
+    from .app import Window
+
+    # Only accept a fresh test folder with a pre-provisioned public test utterance.
+    raw = (folder / "speech.raw").read_bytes()
+    require(
+        hashlib.sha256(raw).hexdigest()
+        == "f15c60ec54059d8b66e410d0064945a0b0a04ea56e1ddca1958e493c0cf70e71",
+        "Use the documented PocketSphinx test file",
+    )
+    folder = folder / "results"
+    folder.mkdir()
+    try:
+        window = Window(interactive=False)
+        window.resize(1340, 880)
+        window.audio.setMuted(True)
+        window.show()
+
+        def wait(condition, what, timeout=100):
+            deadline = time.monotonic() + timeout
+            while not condition():
+                QTest.qWait(25)
+                if getattr(window, "last_error", None):
+                    raise RuntimeError(window.last_error)
+                require(
+                    time.monotonic() < deadline,
+                    f"Timed out waiting for {what}. {window.status.toolTip()}",
+                )
+            app.processEvents()
+
+        require(window.engine, "FFmpeg or ffprobe unavailable")
+        wait(
+            lambda: (
+                window.preview_ready
+                and not window.viewer.frame.isNull()
+                and len(window.info) == 2
+            ),
+            "first preview",
+        )
+        require(window.title.text() == "Horizon", "Bundled example not recognized")
+        window.seek(1100)
+        window.play.click()
+        wait(lambda: window.position > 1400, "moving playhead")
+        window.pause()
+        window.seek(1530)
+        QTest.qWait(300)
+        if not window.dark:
+            window.toggle()
+        window.grab().save(str(folder / "studio-dark.png"))
+        window.script.setPlainText("First shot. Another scene!")
+        window.breakdown()
+        require(
+            len(window.edit.words) == 4 and len(window.edit.video) == 2,
+            "Script breakdown failed",
+        )
+        window.back.click()
+        require(len(window.edit.words) == 6, "Undo failed")
+        window.forward.click()
+        require(len(window.edit.words) == 4, "Redo failed")
+        window.demo()
+        wait(lambda: window.preview_ready, "restored example")
+        timeline = window.timeline
+        rect = next(rect for rect, lane, i in timeline.boxes if lane == "video" and i == 0)
+        QTest.mousePress(timeline, Qt.LeftButton, pos=rect.center())
+        end = rect.center()
+        end.setX(timeline.x(3600))
+        QTest.mouseMove(timeline, end)
+        QTest.mouseRelease(timeline, Qt.LeftButton, pos=end)
+        require(window.edit.video[0].path.endswith(".mp4"), "Scene drag failed")
+        window.back.click()
+        with wave.open(str(folder / "Voice.wav"), "wb") as wav:
+            wav.setparams((1, 2, 16000, 0, "NONE", "NONE"))
+            wav.writeframes(raw)
+        mime = QMimeData()
+        mime.setUrls([QUrl.fromLocalFile(str(folder / "Voice.wav"))])
+        event = QDropEvent(
+            QPointF(timeline.x(0), 130), Qt.CopyAction, mime, Qt.LeftButton, Qt.NoModifier
+        )
+        timeline.dropEvent(event)
+        wait(lambda: len(window.edit.voice) == 1, "audio drop")
+        require(max(window.info[window.edit.voice[0].path].peaks) > 0.8, "Empty waveform")
+        window.transcribe()
+        wait(lambda: not window.locked, "transcription")
+        require(
+            window.edit.script.startswith("go forward ten"),
+            f"Unexpected speech result {window.edit.script}",
+        )
+        window.shift("voice", 0, 100, False)
+        window.shift("words", 0, 550, False)
+        window.select("words", 1)
+        window.set_style(color="#FFFFFF", position="center")
+        window.light.click()
+        wait(lambda: window.preview_ready, "audio preview")
+        window.seek(950)
+        QTest.qWait(450)
+        window.grab().save(str(folder / "studio-light.png"))
+        window.word.setText("Forward")
+        window.word.editingFinished.emit()
+        require(window.edit.words[1].text == "Forward", "Word correction failed")
+        window.preset.setCurrentText("Paper")
+        window.use_preset()
+        require(window.edit.style.animation == "fade", "Template failed")
+        window.back.click()
+        window.append_asset("fx")
+        require(len(window.edit.fx) == 1, "FX missing")
+        window.audio_select.activated.emit(1)
+        require(window.selection == ("fx", 0), "Audio selector failed")
+        window.gain.setValue(25)
+        window.gain.editingFinished.emit()
+        require(window.edit.fx[0].gain == 0.25, "Audio level edit failed")
+        window.path = folder / "Edit.shortskit"
+        window.save()
+        restored = Edit.load(window.path)
+        require(restored == window.edit, "Project round trip failed")
+        window.reset(restored, window.path)
+        for i, width in enumerate([1080, 2160]):
+            target = folder / f"output-{width}.mp4"
+            window.resolution.setCurrentIndex(i)
+            window.export_to(target)
+            wait(lambda: not window.locked, "export", 240)
+            info = probe(target, "video")
+            require(
+                (info["width"], info["height"]) == (width, width * 16 // 9),
+                "Incorrect dimensions",
+            )
+            require(probe(target, "audio")["codec_name"] == "aac", "Missing AAC")
+        window.new()
+        media = QMimeData()
+        media.setUrls([QUrl.fromLocalFile(p) for p in restored.assets[:2]])
+        drop = QDropEvent(
+            QPointF(timeline.x(0), 45), Qt.CopyAction, media, Qt.LeftButton, Qt.NoModifier
+        )
+        timeline.dropEvent(drop)
+        wait(
+            lambda: window.preview_ready and len(window.edit.video) == 2, "video and image drop"
+        )
+        require(not window.edit.words, "New project retained captions")
+        window.select("video", 0)
+        window.length.setValue(1.25)
+        window.length.editingFinished.emit()
+        require(window.edit.video[0].length == 1250, "Resize failed")
+        window.remove_btn.click()
+        require(len(window.edit.video) == 1, "Delete failed")
+        window.close()
+        (folder / "passed.txt").write_text(
+            "Studio installation, playback, timeline, transcription, save, 1080p and 4K passed.\n"
+        )
+        return 0
+    except Exception:
+        (folder / "failure.txt").write_text(traceback.format_exc(), encoding="utf8")
+        return 1

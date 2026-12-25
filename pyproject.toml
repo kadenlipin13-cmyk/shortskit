@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "shortskit"
-version = "0.1.0"
+version = "0.2.0"
 description = "Time word captions, cut scenes and mix audio for vertical videos with FFmpeg"
 readme = "README.md"
 license = "MIT"
@@ -20,7 +20,11 @@ Issues = "https://github.com/kadenlipin13-cmyk/shortskit/issues"
 [project.scripts]
 shortskit = "shortskit.cli:main"
 
+[project.gui-scripts]
+shortskit-studio = "shortskit.studio.app:main"
+
 [project.optional-dependencies]
+studio = ["PySide6==6.9.3", "pocketsphinx==5.1.1"]
 dev = ["pytest>=8,<10", "pytest-cov>=6,<8", "ruff>=0.14,<1", "build>=1,<2"]
 
 [tool.setuptools.packages.find]
@@ -36,3 +40,11 @@ target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E4","E7","E9","F","I","B","UP","SIM","C4"]
+
+[tool.coverage.run]
+# Native application behavior runs separately in both installer tests.
+omit = [
+    "*/shortskit/studio/app.py", "*/shortskit/studio/smoke.py",
+    "*/shortskit/studio/theme.py", "*/shortskit/studio/timeline.py",
+    "*/shortskit/studio/widgets.py", "*/shortskit/studio/analysis.py",
+]

@@ -2,10 +2,13 @@
 
 import json
 import math
+import os
 import shutil
 import subprocess
+import time
 from pathlib import Path
 from tempfile import TemporaryFile
+from threading import Event
 
 from . import ShortsError
 from .project import Project
@@ -23,24 +26,71 @@ AUDIO = {
 }
 
 
-def run(tool: str, args: list[str], cwd: Path | None = None, timeout: int = 30) -> str:
+# Studio pins its selected tools instead of relying on the current directory
+# search order on Windows. CLI processes retain PATH discovery.
+tool_directory: Path | None = None
+
+
+def executable(tool: str) -> str:
+    if tool_directory is not None:
+        return str(tool_directory / (tool + (".exe" if os.name == "nt" else "")))
     binary = shutil.which(tool)
     if binary is None:
         raise ShortsError(f"{tool} not found. Install a full FFmpeg build and add it to PATH")
     if Path(binary).suffix.lower() in {".bat", ".cmd"}:
         raise ShortsError(f"{tool} must be a native executable")
+    return binary
+
+
+def run(
+    tool: str,
+    args: list[str],
+    cwd: Path | None = None,
+    timeout: int = 30,
+    *,
+    cancel: Event | None = None,
+) -> str:
+    binary = executable(tool)
     # Resolve before changing working directory. Never execute in the asset folder.
     with TemporaryFile() as log:
         try:
-            proc = subprocess.run(
-                [str(Path(binary).resolve()), "-hide_banner", "-v", "error", *args],
-                cwd=cwd,
-                stdout=subprocess.PIPE,
-                stderr=log,
-                stdin=subprocess.DEVNULL,
-                timeout=timeout,
-                check=False,
-            )
+            argv = [str(Path(binary).resolve()), "-hide_banner", "-v", "error", *args]
+            flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+            if cancel is None:
+                proc = subprocess.run(
+                    argv,
+                    cwd=cwd,
+                    stdout=subprocess.PIPE,
+                    stderr=log,
+                    stdin=subprocess.DEVNULL,
+                    timeout=timeout,
+                    check=False,
+                    creationflags=flags,
+                )
+                output = proc.stdout
+            else:
+                if cancel.is_set():
+                    raise ShortsError("Preview cancelled")
+                # A superseded proxy can be very long. Stop its encoder promptly.
+                with subprocess.Popen(
+                    argv,
+                    cwd=cwd,
+                    stdout=subprocess.DEVNULL,
+                    stderr=log,
+                    stdin=subprocess.DEVNULL,
+                    creationflags=flags,
+                ) as proc:
+                    deadline = time.monotonic() + timeout
+                    try:
+                        while proc.poll() is None:
+                            if cancel.wait(0.1):
+                                raise ShortsError("Preview cancelled")
+                            if time.monotonic() >= deadline:
+                                raise subprocess.TimeoutExpired(argv, timeout)
+                    finally:
+                        if proc.poll() is None:
+                            proc.kill()
+                    output = b""
         except subprocess.TimeoutExpired as exc:
             raise ShortsError(f"{tool} exceeded {timeout} seconds") from exc
         if proc.returncode:
@@ -48,7 +98,7 @@ def run(tool: str, args: list[str], cwd: Path | None = None, timeout: int = 30) 
             log.seek(max(0, log.tell() - 2000))
             detail = log.read().decode("utf8", "replace").strip()
             raise ShortsError(f"{tool} failed (exit {proc.returncode}): {detail}")
-        return proc.stdout.decode("utf8", "replace")
+        return output.decode("utf8", "replace")
 
 
 def doctor() -> str:

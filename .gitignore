@@ -227,3 +227,7 @@ __marimo__/
 /media/
 *.mp4
 !examples/**/*.mp4
+
+/artifacts/
+.DS_Store
+!packaging/studio.spec

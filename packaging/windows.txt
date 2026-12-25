@@ -1,0 +1,3 @@
+Studio requires a separate full FFmpeg installation with ffprobe, libass, libx264 and AAC.
+Get a trusted Windows build via https://ffmpeg.org/download.html and extract it.
+Studio can find it on PATH or you can choose its bin folder in File > Media setup.

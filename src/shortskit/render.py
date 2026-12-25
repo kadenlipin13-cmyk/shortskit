@@ -2,6 +2,7 @@
 
 from itertools import pairwise
 from pathlib import Path
+from threading import Event
 
 from . import ShortsError
 from .files import staged
@@ -10,7 +11,14 @@ from .project import Project
 from .subtitles import ass
 
 
-def graph(p: Project) -> tuple[list[str], str]:
+def dimensions(width: int) -> tuple[int, int]:
+    if width not in (360, 1080, 2160):
+        raise ShortsError("Choose a 360p preview, 1080p or 4K portrait frame")
+    return width, width * 16 // 9
+
+
+def graph(p: Project, width: int = 1080) -> tuple[list[str], str]:
+    width, height = dimensions(width)
     fps = p.video.fps
     inputs = []
     filters = []
@@ -26,8 +34,8 @@ def graph(p: Project) -> tuple[list[str], str]:
         if still:
             chain += "loop=loop=-1:size=1:start=0,setpts=N/(" + str(fps) + "*TB),"
         chain += (
-            f"fps={fps},trim=end_frame={b - a},scale=1080:1920:force_original_aspect_ratio=increase:"
-            "force_divisible_by=2,crop=1080:1920,setsar=1,format=yuv420p,settb=AVTB,"
+            f"fps={fps},trim=end_frame={b - a},scale={width}:{height}:force_original_aspect_ratio=increase:"
+            f"force_divisible_by=2,crop={width}:{height},setsar=1,format=yuv420p,settb=AVTB,"
             f"setpts=N/({fps}*TB)"
         )
         if p.video.transition == "dip":
@@ -38,9 +46,9 @@ def graph(p: Project) -> tuple[list[str], str]:
                 chain += f",fade=out:s={b - a - frames}:n={frames}"
         labels.append(f"[v{i}]")
         filters.append(chain + labels[-1])
+    subtitles = ",ass=words.ass" if p.tokens else ""
     filters.append(
-        "".join(labels)
-        + f"concat=n={len(labels)}:v=1:a=0,setpts=N/({fps}*TB),ass=words.ass[outv]"
+        "".join(labels) + f"concat=n={len(labels)}:v=1:a=0,setpts=N/({fps}*TB){subtitles}[outv]"
     )
     audio = []
     for i, t in enumerate(p.tracks):
@@ -59,11 +67,11 @@ def graph(p: Project) -> tuple[list[str], str]:
     return inputs, ";\n".join(filters)
 
 
-def verify(p: Project, path: Path) -> None:
+def verify(p: Project, path: Path, width: int = 1080) -> None:
     meta = probe(path, "video")
     if (
         (meta["width"], meta["height"], meta["codec_name"], meta.get("pix_fmt"))
-        != (1080, 1920, "h264", "yuv420p")
+        != (*dimensions(width), "h264", "yuv420p")
         or int(meta.get("nb_frames", 0)) != p.frame(p.duration)
         or abs(meta["ms"] - p.duration) > 1000 / p.video.fps
     ):
@@ -81,13 +89,20 @@ def graph_option(banner: str) -> str:
     return "-/filter_complex"
 
 
-def render(p: Project, target: Path, force: bool = False) -> None:
+def render(
+    p: Project,
+    target: Path,
+    force: bool = False,
+    *,
+    width: int = 1080,
+    cancel: Event | None = None,
+) -> None:
     if target.suffix.lower() != ".mp4":
         raise ShortsError("Choose an output ending in .mp4")
     with staged(target, force, p.sources) as out:
         banner = check(p)
         (out.parent / "words.ass").write_text(ass(p), encoding="utf8")
-        args, filters = graph(p)
+        args, filters = graph(p, width)
         (out.parent / "graph.txt").write_text(filters, encoding="ascii")
         command = [
             "-nostdin",
@@ -106,9 +121,9 @@ def render(p: Project, target: Path, force: bool = False) -> None:
             "-threads:v",
             "4",
             "-preset",
-            "medium",
+            "ultrafast" if width == 360 else "medium",
             "-crf",
-            str(p.video.crf),
+            "22" if width == 360 else str(p.video.crf),
             "-pix_fmt",
             "yuv420p",
         ]
@@ -123,5 +138,5 @@ def render(p: Project, target: Path, force: bool = False) -> None:
             "+faststart",
             out.name,
         ]
-        run("ffmpeg", command, out.parent, timeout=max(180, p.duration // 10))
-        verify(p, out)
+        run("ffmpeg", command, out.parent, timeout=max(180, p.duration // 10), cancel=cancel)
+        verify(p, out, width)
