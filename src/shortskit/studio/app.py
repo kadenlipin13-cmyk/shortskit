@@ -107,7 +107,7 @@ def spin(minimum, maximum, suffix="", decimal=False):
 
 def examples():
     if getattr(sys, "frozen", False):
-        return Path(sys._MEIPASS) / "examples"
+        return (Path(sys._MEIPASS) / "examples").resolve()
     here = Path(__file__).resolve()
     if here.parents[2].name == "src":
         return here.parents[3] / "examples"

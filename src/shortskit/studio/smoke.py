@@ -54,6 +54,7 @@ def verify(app, folder: Path):
             ),
             "first preview",
         )
+        require(window.title.text() == "Horizon", "Bundled example not recognized")
         window.seek(1100)
         window.play.click()
         wait(lambda: window.position > 1400, "moving playhead")

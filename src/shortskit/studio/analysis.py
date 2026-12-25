@@ -108,9 +108,19 @@ def inspect(path):
 
 def transcribe(clip):
     """PocketSphinx frame positions use inclusive end points at 100 Hz."""
+    raw = pcm(clip.path, 16000)
+    # The language model can emit words on a silent clip in full-utterance mode.
+    # Reject silence and near-zero digital noise before initializing the decoder.
+    levels = array("h", raw)
+    if sys.byteorder == "big":
+        levels.byteswap()
+    require(
+        max(max(levels, default=0), -min(levels, default=0)) >= 32,
+        "No speech detected. The recording is silent or too quiet.",
+    )
+    del levels
     from pocketsphinx import Decoder, Endpointer
 
-    raw = pcm(clip.path, 16000)
     decoder = Decoder(samprate=16000, loglevel="ERROR")
     ep = Endpointer()
     result = []

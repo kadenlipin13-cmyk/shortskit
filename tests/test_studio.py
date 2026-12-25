@@ -145,3 +145,12 @@ def test_superseded_preview(tmp_path, monkeypatch):
     monkeypatch.setattr(media, "executable", lambda _: sys.executable)
     with pytest.raises(ShortsError, match="cancelled"):
         media.run("ffmpeg", [], tmp_path, cancel=cancelled)
+
+
+@pytest.mark.parametrize("sample", [b"\x00\x00", b"\x02\x00", b"\xfd\xff"])
+def test_silent_recordings_never_produce_captions(monkeypatch, sample):
+    from shortskit.studio import analysis
+
+    monkeypatch.setattr(analysis, "pcm", lambda *args: sample * 16000)
+    with pytest.raises(ShortsError, match="silent"):
+        analysis.transcribe(Clip("silence.wav", 1000))
