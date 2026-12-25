@@ -60,7 +60,10 @@ renders. Inspect the first and final frames, caption changes, crop, gap and
 cut at 2.30 seconds. For audio, supply an original or licensed clip with a
 clear onset, place it at a scene boundary, then check the decoded waveform
 against that frame. Review dependencies, test results and the changelog
-before tagging. No publication step runs automatically.
+before tagging. For v0.1.0, a one-time GitHub Actions job publishes the wheel and source
+distribution only after the test matrix passes on the first update to
+`main` from the repository's initial commit. Later pushes do not publish
+releases.
 
 ## Example assets
 

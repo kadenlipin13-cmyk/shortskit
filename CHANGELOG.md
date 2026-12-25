@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 — First release candidate
+## 0.1.0 — First stable release
 
 - Added the pip-installable CLI with script segmentation, caption conversion,
   project checks, FFmpeg diagnostics and vertical MP4 rendering.

@@ -49,3 +49,52 @@ jobs:
       - name: Build distributions
         if: runner.os == 'Linux'
         run: python -m build
+
+  publish:
+    name: Publish ShortsKit v0.1.0
+    needs: test
+    # One-time release from the initial main branch. Never publish from PRs or later pushes.
+    if: >-
+      github.event_name == 'push' &&
+      github.repository == 'kadenlipin13-cmyk/shortskit' &&
+      github.ref == 'refs/heads/main' &&
+      github.event.before == 'b503927f866849c146bdb145cb7f48441d6c99f4'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.11'
+      - name: Build and verify both distributions
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-liberation
+          python -m pip install "build>=1,<2"
+          python -m build
+          python -m venv "$RUNNER_TEMP/wheel"
+          source "$RUNNER_TEMP/wheel/bin/activate"
+          python -m pip install --no-index dist/shortskit-0.1.0-py3-none-any.whl
+          python -m pip check
+          test "$(shortskit --version)" = "0.1.0"
+          shortskit doctor
+          tar -xzf dist/shortskit-0.1.0.tar.gz -C "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP/shortskit-0.1.0"
+          shortskit render examples/studio/project.toml -o renders/horizon.mp4
+          python -m venv "$RUNNER_TEMP/source"
+          source "$RUNNER_TEMP/source/bin/activate"
+          python -m pip install .
+          shortskit check examples/studio/project.toml
+          shortskit render examples/quickstart/project.toml -o renders/quickstart.mp4
+      - name: Publish the verified packages at the tested commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          gh release create v0.1.0 --target "$GITHUB_SHA" \
+            --title "ShortsKit v0.1.0" --notes-file docs/release-0.1.0.md \
+            dist/shortskit-0.1.0-py3-none-any.whl dist/shortskit-0.1.0.tar.gz

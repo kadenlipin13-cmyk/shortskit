@@ -17,7 +17,7 @@ The example is silent. Add your own narration and effects when you are ready.*
 
 ## First render
 
-You need **Python 3.11 or newer**, Git, and a full build of **FFmpeg 6.1 or newer**
+You need **Python 3.11 or newer** and a full build of **FFmpeg 6.1 or newer**
 with `ffprobe`, libass, libx264 and AAC. Make sure both executables are on your PATH.
 
 | Platform | How to get FFmpeg |
@@ -27,8 +27,14 @@ with `ffprobe`, libass, libx264 and AAC. Make sure both executables are on your 
 | Ubuntu 24.04 | Run `sudo apt update && sudo apt install ffmpeg fonts-liberation`. |
 | Other Linux distributions | Install FFmpeg, ffprobe and a font such as Liberation Sans through your distribution. |
 
-Clone the repository and install the package from the checkout. Run the commands
-from the repository root. Substitute `python3` or `py` if needed.
+For the CLI alone, download the **.whl** file from [GitHub Releases](https://github.com/kadenlipin13-cmyk/shortskit/releases).
+Run `python -m pip install shortskit-0.1.0-py3-none-any.whl` in the download
+folder using an activated virtual environment. Run `shortskit doctor` to check FFmpeg.
+
+For the **examples**, use Git to clone the repository as shown below. You can
+also extract the **shortskit-0.1.0.tar.gz** source distribution, enter its
+directory and start at the virtual environment step. Substitute `python3` or
+`py` for `python` if needed.
 
 ```sh
 git clone https://github.com/kadenlipin13-cmyk/shortskit.git
@@ -97,8 +103,9 @@ ShortsKit does not transcribe audio.
 
 ## Make it yours
 
-Copy an example folder and adjust its TOML. All input paths are relative to the
-project file. For example, put the following beside your own `words.json`,
+Copy the entire `examples` directory if you want to edit the demos. The studio
+project uses `quickstart/midnight.png` from the neighboring folder. Relative
+input paths resolve from the project file's directory. For example, put the following beside your own `words.json`,
 `sky.jpg`, `voice.wav` and `click.wav`. With the three-word JSON above, use a
 2.1-second narration and a click shorter than 1.4 seconds.
 
@@ -125,7 +132,7 @@ animation = "pop"
 | Change the look | Reuse a [template](examples/studio/dusk.toml) or override its font, outline, colors, size, placement and animation. |
 | Change backgrounds | Provide stills or video clips in scene order. Short clips loop and the frame is center-cropped. |
 | Synchronize a mix | Narration starts at zero. Place each effect at a timestamp or use `scene = 2` to follow a cut automatically. |
-| Find mistakes | `check` rejects overlapping cues, missing files, invalid settings, short words and incompatible audio durations. |
+| Find mistakes | `check` rejects overlapping cues, missing files, invalid settings, words shorter than one frame and incompatible audio durations. |
 | Export | `render` burns in captions, encodes H.264 with optional AAC, and verifies the file before publishing it. |
 
 Existing outputs are protected. Add `--force` to replace a previous export.
