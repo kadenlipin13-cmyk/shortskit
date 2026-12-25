@@ -124,3 +124,26 @@ def test_text_limit(tmp_path):
     path.write_bytes(b" " * 4_000_001)
     with pytest.raises(ShortsError, match="4 MB"):
         load(path)
+
+
+def test_emphasis_markers_and_json_roundtrip(tmp_path):
+    cues = [Cue(0, 400, "Never", True), Cue(400, 800, "blink", False)]
+    out = tmp_path / "emph.json"
+    out.write_text(dump(cues, ".json"), encoding="utf8")
+    raw = json.loads(out.read_text())
+    assert raw[0]["emphasis"] is True
+    assert "emphasis" not in raw[1]
+    assert load(out) == cues
+
+    bad = tmp_path / "bad_emph.json"
+    bad.write_text('[{"start":0,"end":1,"text":"hi","emphasis":"yes"}]')
+    with pytest.raises(ShortsError, match="emphasis"):
+        load(bad)
+
+    split = split_script("*Never* blink! *100%* real", 120, 1)
+    assert [(c.text, c.emphasis) for c in split] == [
+        ("Never", True),
+        ("blink!", False),
+        ("100%", True),
+        ("real", False),
+    ]

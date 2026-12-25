@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "shortskit"
-version = "0.2.0"
+version = "0.3.0"
 description = "Time word captions, cut scenes and mix audio for vertical videos with FFmpeg"
 readme = "README.md"
 license = "MIT"

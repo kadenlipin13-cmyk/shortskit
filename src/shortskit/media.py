@@ -128,6 +128,11 @@ def doctor() -> str:
                 "volume",
                 "setsar",
                 "settb",
+                "zoompan",
+                "sidechaincompress",
+                "highpass",
+                "acompressor",
+                "asplit",
             },
         ),
         ("-encoders", {"aac", "libx264"}),
@@ -197,3 +202,55 @@ def check(p: Project) -> str:
                 f"Effect {track.path} runs past project end. Move it earlier or increase duration"
             )
     return banner
+
+
+def _decode(path: Path, kind: str, options: list[str], timeout: int = 120) -> bytes:
+    binary = executable("ffmpeg")
+    result = subprocess.run(
+        [
+            str(Path(binary).resolve()),
+            "-v",
+            "error",
+            "-nostdin",
+            "-threads",
+            "2",
+            *input_args(Path(path), kind),
+            *options,
+            "pipe:1",
+        ],
+        capture_output=True,
+        timeout=timeout,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        check=False,
+    )
+    if result.returncode or not result.stdout:
+        raise ShortsError(
+            result.stderr.decode(errors="replace")[-500:] or f"Cannot decode {path}"
+        )
+    return result.stdout
+
+
+def decode_pcm(path: Path, rate: int = 16000, max_seconds: int = 600) -> bytes:
+    return _decode(
+        path,
+        "audio",
+        ["-vn", "-t", str(max_seconds), "-ac", "1", "-ar", str(rate), "-f", "s16le"],
+    )
+
+
+def decode_rgb_frame(path: Path, width: int = 160, height: int = 90) -> bytes:
+    return _decode(
+        path,
+        "video",
+        [
+            "-an",
+            "-frames:v",
+            "1",
+            "-vf",
+            f"scale={width}:{height}:flags=bilinear",
+            "-f",
+            "rawvideo",
+            "-pix_fmt",
+            "rgb24",
+        ],
+    )

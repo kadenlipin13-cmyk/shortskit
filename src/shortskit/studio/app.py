@@ -15,6 +15,7 @@ try:
     from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer, QVideoSink
     from PySide6.QtWidgets import (
         QApplication,
+        QCheckBox,
         QColorDialog,
         QComboBox,
         QDoubleSpinBox,
@@ -40,9 +41,10 @@ except ImportError as exc:
         'Install desktop dependencies with python -m pip install ".[studio]"'
     ) from exc
 
-from shortskit import captions
+from shortskit import ai, captions
+from shortskit.captions import Cue
 from shortskit.files import read, staged
-from shortskit.project import project
+from shortskit.project import MOTIONS, project
 from shortskit.render import render
 
 from . import analysis, theme
@@ -158,6 +160,9 @@ class Window(QMainWindow):
         self.pending = False
         self.locked = False
         self.loading = True
+        self.ai_report = None
+        self.loop_seam = False
+        self.safe_zone_mode = "off"
         self.player = QMediaPlayer(self)
         self.audio = QAudioOutput(self)
         self.player.setAudioOutput(self.audio)
@@ -291,6 +296,44 @@ class Window(QMainWindow):
         row(script, label("Words / scene"), None, self.limit)
         script.addWidget(self.button("Build scenes", self.breakdown, "script", name="primary"))
         script.addWidget(self.button("Transcribe voice", self.transcribe, "voice"))
+        ai_box = layout(True, 0, 7)
+        self.left.addTab(panel(ai_box), "AI")
+        ai_box.addSpacing(4)
+        self.ai_score = label("Retention  —", "title")
+        ai_box.addWidget(self.ai_score)
+        self.ai_stats = label("Add a script or media", "sub")
+        ai_box.addWidget(self.ai_stats)
+        self.ai_notes = QPlainTextEdit()
+        self.ai_notes.setReadOnly(True)
+        ai_box.addWidget(self.ai_notes, 1)
+        ai_box.addWidget(
+            self.button(
+                " Auto-Direct",
+                self.auto_direct,
+                "sparkles",
+                "Apply local AI power words, camera motion, focus and audio polish",
+                "primary",
+            )
+        )
+        row(
+            ai_box,
+            self.button(
+                "Power words", self.mark_power_words, "bolt", "Highlight high-impact words"
+            ),
+            self.button("Tighten", self.tighten_gaps, "script", "Close long dead-air gaps"),
+        )
+        row(
+            ai_box,
+            self.button(
+                "Beat snap", self.snap_to_beats, "fx", "Snap scene cuts to audio beats"
+            ),
+            self.button(
+                "Local LLM",
+                self.ask_local_llm,
+                "sparkles",
+                "Ask local Ollama server (127.0.0.1 only)",
+            ),
+        )
         side = panel(left)
         side.setFixedWidth(285)
         main.addWidget(side)
@@ -305,6 +348,21 @@ class Window(QMainWindow):
         self.total = label("/ 00:00.00")
         self.play = self.button("", self.toggle_play, "play", "Play or pause", "ghost")
         self.speaker = self.button("", self.mute, "sound", "Mute preview", "ghost")
+        self.safe_btn = self.button(
+            "",
+            self.cycle_safe_zone,
+            "safezone",
+            "Toggle Shorts/TikTok/Reels safe zone",
+            "ghost",
+        )
+        self.loop_btn = self.button(
+            "",
+            self.toggle_loop_seam,
+            "loop",
+            "Preview seamless loop (last 1.5s -> start)",
+            "ghost",
+        )
+        self.loop_btn.setCheckable(True)
         row(
             middle,
             self.clock,
@@ -314,6 +372,8 @@ class Window(QMainWindow):
             self.play,
             self.button("", lambda: self.skip(1), "next", "Next cut", "ghost"),
             None,
+            self.loop_btn,
+            self.safe_btn,
             self.speaker,
         )
         main.addWidget(panel(middle, "workspace"), 1)
@@ -384,7 +444,9 @@ class Window(QMainWindow):
         self.outline.editingFinished.connect(self.update_style)
         self.color = self.button("", lambda: self.pick("color"))
         self.border = self.button("", lambda: self.pick("outline_color"))
+        self.accent_btn = self.button("", lambda: self.pick("accent_color"))
         row(box, label("Text"), self.color, None, label("Edge"), self.border)
+        row(box, label("Accent"), self.accent_btn, None)
         box.addSpacing(6)
         box.addWidget(label("PLACEMENT", "section"))
         self.place = []
@@ -395,13 +457,21 @@ class Window(QMainWindow):
             h.addWidget(w)
             self.place.append(w)
         box.addLayout(h)
-        self.anim = combo(["Pop", "Rise", "Fade", "None"])
+        self.mode_ctl = combo(["Single", "Highlight"])
+        self.mode_ctl.activated.connect(self.update_style)
+        row(box, label("Mode"), None, self.mode_ctl)
+        self.anim = combo(["Pop", "Rise", "Fade", "Bounce", "Karaoke", "None"])
         self.anim.activated.connect(self.update_style)
         row(box, label("Animation"), None, self.anim)
         self.word = QLineEdit()
         self.word.setPlaceholderText("Select a word on the timeline")
         self.word.editingFinished.connect(self.rename_word)
         box.addWidget(self.word)
+        self.emphasis_btn = self.button(
+            "Power word emphasis", self.toggle_emphasis, "bolt", "Highlight selected word"
+        )
+        self.emphasis_btn.setCheckable(True)
+        box.addWidget(self.emphasis_btn)
         box.addStretch()
 
     def properties(self):
@@ -434,6 +504,19 @@ class Window(QMainWindow):
         self.fade = spin(20, 1000, " ms")
         self.fade.editingFinished.connect(self.update_style)
         row(box, self.transition, None, label("Fade"), self.fade)
+        box.addWidget(label("CAMERA MOTION & FOCUS", "section"))
+        self.motion_ctl = combo([m.replace("_", " ").title() for m in MOTIONS])
+        self.motion_ctl.activated.connect(self.change_clip)
+        self.focus_ctl = spin(0, 100, " %")
+        self.focus_ctl.editingFinished.connect(self.change_clip)
+        row(box, self.motion_ctl, None, label("Focus"), self.focus_ctl)
+        box.addWidget(label("AUDIO AI", "section"))
+        self.ducking_chk = QCheckBox("Auto-duck FX under voice")
+        self.ducking_chk.toggled.connect(self.update_style)
+        self.polish_chk = QCheckBox("Voice clarity polish")
+        self.polish_chk.toggled.connect(self.update_style)
+        box.addWidget(self.ducking_chk)
+        box.addWidget(self.polish_chk)
         self.synchronize = self.button("Align to current scene", self.align)
         box.addWidget(self.synchronize)
         box.addStretch()
@@ -458,7 +541,7 @@ class Window(QMainWindow):
         QMessageBox.information(
             self,
             APP,
-            "ShortsKit Studio 0.2.0\nMIT · Local video editor\n\nUses Qt for Python (LGPLv3) and PocketSphinx (BSD). See the bundled notices for licenses. FFmpeg is provided separately.\n\nSpace plays, Delete removes a clip. Drag the right edge to resize a word or scene. Double-click media to append.",
+            "ShortsKit Studio 0.3.0\nMIT · Local video editor with built-in offline AI\n\nUses Qt for Python (LGPLv3) and PocketSphinx (BSD). See the bundled notices for licenses. FFmpeg is provided separately.\n\nSpace plays, Delete removes a clip. Drag the right edge to resize a word or scene. Double-click media to append.",
         )
 
     def setup(self):
@@ -678,12 +761,19 @@ class Window(QMainWindow):
             self.size_ctl.setValue(s.size)
             self.outline.setValue(s.outline)
             self.anim.setCurrentText(s.animation.title())
+            self.mode_ctl.setCurrentText(s.caption_mode.title())
             for w in self.place:
                 w.setChecked(w.text().lower() == s.position)
             self.transition.setCurrentText(self.edit.settings.transition.title())
             self.fade.setValue(self.edit.settings.fade_ms)
             self.fade.setEnabled(self.edit.settings.transition == "dip")
-            for w, value in [(self.color, s.color), (self.border, s.outline_color)]:
+            self.ducking_chk.setChecked(self.edit.settings.ducking)
+            self.polish_chk.setChecked(self.edit.settings.voice_polish)
+            for w, value in [
+                (self.color, s.color),
+                (self.border, s.outline_color),
+                (self.accent_btn, s.accent_color),
+            ]:
                 w.setText(value.upper())
                 w.setStyleSheet(
                     "background:"
@@ -719,10 +809,15 @@ class Window(QMainWindow):
         )
         self.remove_btn.setEnabled(bool(lane))
         self.word.setEnabled(lane == "words")
+        self.emphasis_btn.setEnabled(lane == "words")
+        self.emphasis_btn.setChecked(False)
         audio = lane in ("voice", "fx")
+        video = lane == "video"
         self.when.setEnabled(audio or lane == "words")
-        self.length.setEnabled(lane in ("video", "words"))
+        self.length.setEnabled(video or lane == "words")
         self.gain.setEnabled(audio)
+        self.motion_ctl.setEnabled(video)
+        self.focus_ctl.setEnabled(video)
         self.synchronize.setEnabled(audio and bool(self.edit.video))
         self.word.clear()
         self.clip_title.setText("Select a timeline clip")
@@ -733,8 +828,12 @@ class Window(QMainWindow):
             self.when.setValue(a / 1000)
             self.length.setValue((b - a) / 1000)
             self.gain.setValue(round(clip.gain * 100) if audio else 100)
+            if video:
+                self.motion_ctl.setCurrentText(clip.motion.replace("_", " ").title())
+                self.focus_ctl.setValue(round(clip.focus * 100))
             if lane == "words":
                 self.word.setText(clip.text)
+                self.emphasis_btn.setChecked(clip.emphasis)
 
     def select(self, lane, i):
         self.selection = (lane, i)
@@ -742,10 +841,40 @@ class Window(QMainWindow):
         self.controls.setCurrentIndex(0 if lane == "words" else 1)
         self.timeline.update()
 
+    def refresh_ai(self):
+        shots = [Cue(a, b, "") for a, b in self.edit.intervals("video")]
+        report = ai.analyze_retention(
+            self.edit.words,
+            shots,
+            self.edit.duration,
+            self.edit.style,
+            self.edit.settings,
+            scene_motion=tuple(c.motion for c in self.edit.video),
+        )
+        self.ai_report = report
+        self.ai_score.setText(f"Retention  {report.score} / 100  ({report.grade})")
+        self.ai_stats.setText(
+            f"{report.wpm} WPM  ·  avg {report.avg_cut_ms / 1000:.1f}s  ·  loop {report.loop_score}"
+        )
+        lines = []
+        if report.titles:
+            lines.append("Title ideas:\n  • " + "\n  • ".join(report.titles))
+        if report.power_words:
+            lines.append("Power words: " + ", ".join(report.power_words))
+        if report.hook_tips:
+            lines.append("Hook tips:\n  • " + "\n  • ".join(report.hook_tips))
+        if report.findings:
+            lines.append(
+                "Checks:\n"
+                + "\n".join(f"  [{f.severity.upper()}] {f.message}" for f in report.findings)
+            )
+        self.ai_notes.setPlainText("\n\n".join(lines))
+
     def refresh(self):
         self.pause()
         self.header()
         self.refresh_controls()
+        self.refresh_ai()
         self.total.setText("/ " + timecode(self.edit.duration))
         self.track_text.setText(
             f"  {len(self.edit.video)} scenes   ·   {len(self.edit.words)} words"
@@ -817,8 +946,12 @@ class Window(QMainWindow):
             if self.position == 0:
                 self.player.setPosition(1)
         if status == QMediaPlayer.EndOfMedia:
-            self.position = self.edit.duration
-            self.sync_position(self.position)
+            if self.loop_seam and self.preview_ready and self.edit.duration > 0:
+                self.player.setPosition(0)
+                self.player.play()
+            else:
+                self.position = self.edit.duration
+                self.sync_position(self.position)
 
     def player_error(self, *_):
         if not self.player.source().isEmpty():
@@ -902,11 +1035,14 @@ class Window(QMainWindow):
                 size=self.size_ctl.value(),
                 outline=self.outline.value(),
                 animation=self.anim.currentText().lower(),
+                caption_mode=self.mode_ctl.currentText().lower(),
             )
             edit.settings = replace(
                 edit.settings,
                 transition=self.transition.currentText().lower(),
                 fade_ms=self.fade.value(),
+                ducking=self.ducking_chk.isChecked(),
+                voice_polish=self.polish_chk.isChecked(),
             )
 
         self.commit(change)
@@ -953,6 +1089,12 @@ class Window(QMainWindow):
                 return
             if field == self.gain:
                 items[i] = replace(items[i], gain=self.gain.value() / 100)
+            elif field == self.motion_ctl and lane == "video":
+                items[i] = replace(
+                    items[i], motion=self.motion_ctl.currentText().lower().replace(" ", "_")
+                )
+            elif field == self.focus_ctl and lane == "video":
+                items[i] = replace(items[i], focus=self.focus_ctl.value() / 100)
             elif field == self.length:
                 move(edit, lane, i, start + length, edge=True)
             else:
@@ -967,6 +1109,101 @@ class Window(QMainWindow):
             i,
             max(a for a, b in self.edit.intervals("video") if a <= self.position),
             False,
+        )
+
+    def toggle_emphasis(self):
+        if self.loading or not self.selection or self.selection[0] != "words":
+            return
+        i = self.selection[1]
+
+        def change(e):
+            w = e.words[i]
+            e.words[i] = replace(w, emphasis=not w.emphasis)
+
+        self.commit(change, self.selection)
+
+    def cycle_safe_zone(self):
+        modes = ("off", "shorts", "tiktok", "reels")
+        idx = (modes.index(self.safe_zone_mode) + 1) % len(modes)
+        self.safe_zone_mode = modes[idx]
+        self.viewer.safe_zone = self.safe_zone_mode
+        self.viewer.update()
+        self.message(
+            "Safe zone off"
+            if self.safe_zone_mode == "off"
+            else f"{self.safe_zone_mode.title()} safe zone"
+        )
+
+    def toggle_loop_seam(self):
+        self.loop_seam = self.loop_btn.isChecked()
+        if self.loop_seam and self.preview_ready and self.edit.duration > 1500:
+            self.seek(self.edit.duration - 1500)
+            self.player.play()
+        self.message("Loop seam preview on" if self.loop_seam else "Loop seam preview off")
+
+    def _focus_map(self):
+        return {p: m.focus_x for p, m in self.info.items()}
+
+    def _all_beats(self):
+        beats = []
+        for clip in self.edit.voice + self.edit.fx:
+            data = self.info.get(clip.path)
+            if data and data.beats:
+                beats.extend(clip.start + b for b in data.beats if b <= clip.length)
+        return sorted(set(beats))
+
+    def auto_direct(self):
+        beats = self._all_beats()
+        focus_map = self._focus_map()
+        summary_holder = []
+
+        def apply(e):
+            summary_holder.append(
+                ai.auto_direct_edit(e, focus_map=focus_map, beats_ms=beats or None)
+            )
+
+        self.commit(apply, False)
+        if summary_holder:
+            s = summary_holder[0]
+            self.message(
+                f"AI directed · {s.power_words_marked} power words, {s.motions_assigned} motions"
+            )
+
+    def mark_power_words(self):
+        require(self.edit.words, "Add a script or captions first.")
+        self.commit(lambda e: setattr(e, "words", ai.mark_power_words(e.words)), False)
+        self.message(f"Highlighted {sum(w.emphasis for w in self.edit.words)} power words")
+
+    def tighten_gaps(self):
+        require(self.edit.words, "Add a script or captions first.")
+        self.commit(lambda e: setattr(e, "words", ai.tighten_words(e.words)), False)
+        self.message("Tightened long gaps between captions")
+
+    def snap_to_beats(self):
+        beats = self._all_beats()
+        require(beats, "Add audio to Voice or Effects so beats can be detected.")
+        self.commit(
+            lambda e: setattr(e, "video", ai.snap_scenes_to_beats(e.video, beats)), False
+        )
+        self.message("Snapped scene cuts to nearby audio beats")
+
+    def ask_local_llm(self):
+        require(self.edit.script.strip(), "Write a script first.")
+
+        def show(result):
+            lines = []
+            if result.get("titles"):
+                lines.append("Local LLM Titles:\n  • " + "\n  • ".join(result["titles"]))
+            if result.get("hooks"):
+                lines.append("Local LLM Hooks:\n  • " + "\n  • ".join(result["hooks"]))
+            existing = self.ai_notes.toPlainText()
+            self.ai_notes.setPlainText("\n\n".join(lines + ([existing] if existing else [])))
+            self.message("Local Ollama suggestions ready")
+
+        self.busy(
+            "Asking local Ollama…",
+            lambda: ai.local_llm_suggest(self.edit.script),
+            show,
         )
 
     def rename_word(self):

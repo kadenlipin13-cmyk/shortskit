@@ -1,5 +1,6 @@
 """Strict TOML loader and shared timeline for video and audio."""
 
+import math
 import re
 import tomllib
 from dataclasses import dataclass
@@ -10,6 +11,10 @@ from . import ShortsError
 from .captions import Cue, load, scenes, seconds, words
 from .files import read
 
+ANIMATIONS = ("pop", "rise", "fade", "bounce", "karaoke", "none")
+CAPTION_MODES = ("single", "highlight")
+MOTIONS = ("none", "zoom_in", "zoom_out", "pan_left", "pan_right", "punch")
+
 
 @dataclass(frozen=True)
 class Style:
@@ -17,9 +22,11 @@ class Style:
     size: int = 112
     color: str = "#FFFFFF"
     outline_color: str = "#101322"
+    accent_color: str = "#FFE780"
     outline: int = 5
     position: str = "lower"
     animation: str = "pop"
+    caption_mode: str = "single"
 
 
 @dataclass(frozen=True)
@@ -28,6 +35,9 @@ class Video:
     crf: int = 18
     transition: str = "cut"
     fade_ms: int = 120
+    motion: str = "none"
+    ducking: bool = False
+    voice_polish: bool = False
 
 
 @dataclass(frozen=True)
@@ -35,6 +45,7 @@ class Track:
     path: Path
     at: int
     gain: float
+    role: str = "effect"
 
 
 @dataclass(frozen=True)
@@ -48,6 +59,8 @@ class Project:
     narration: Track | None
     effects: list[Track]
     duration: int
+    scene_motion: tuple[str, ...] = ()
+    scene_focus: tuple[float, ...] = ()
 
     @property
     def tracks(self) -> list[Track]:
@@ -102,20 +115,28 @@ def _settings(template: dict, config: dict) -> tuple[Style, Video]:
         raise ShortsError(
             "font must be a family name using letters, numbers, spaces, dots, underscores or hyphens"
         )
-    for color in (style.color, style.outline_color):
+    for color in (style.color, style.outline_color, style.accent_color):
         if not isinstance(color, str) or not re.fullmatch("#[0-9a-fA-F]{6}", color):
-            raise ShortsError("Use #RRGGBB caption and outline colors")
+            raise ShortsError("Use #RRGGBB caption, outline and accent colors")
     _integer(style.size, "size", 20, 240)
     _integer(style.outline, "outline", 0, 16)
     _integer(video.fps, "fps", 12, 60)
     _integer(video.crf, "crf", 0, 35)
     _integer(video.fade_ms, "fade_ms", 20, 1000)
-    if style.animation not in ("pop", "rise", "fade", "none"):
-        raise ShortsError("animation must be pop, rise, fade or none")
+    if style.animation not in ANIMATIONS:
+        raise ShortsError("animation must be " + ", ".join(ANIMATIONS[:-1]) + " or none")
+    if style.caption_mode not in CAPTION_MODES:
+        raise ShortsError("caption_mode must be single or highlight")
     if style.position not in ("upper", "center", "lower"):
         raise ShortsError("position must be upper, center or lower")
     if video.transition not in ("cut", "dip"):
         raise ShortsError("transition must be cut or dip")
+    if video.motion not in MOTIONS:
+        raise ShortsError("motion must be " + ", ".join(MOTIONS[:-1]) + " or " + MOTIONS[-1])
+    if type(video.ducking) is not bool:
+        raise ShortsError("ducking must be true or false")
+    if type(video.voice_polish) is not bool:
+        raise ShortsError("voice_polish must be true or false")
     return style, video
 
 
@@ -145,6 +166,8 @@ def project(path: Path) -> Project:
             "effects",
             "duration",
             "max_words",
+            "scene_motion",
+            "scene_focus",
         },
         "project",
     )
@@ -174,10 +197,29 @@ def project(path: Path) -> Project:
     narration = None
     if "narration" in config:
         narration = Track(
-            asset(config["narration"], "narration"), 0, _gain(config.get("narration_gain", 1))
+            asset(config["narration"], "narration"),
+            0,
+            _gain(config.get("narration_gain", 1)),
+            "voice",
         )
     elif "narration_gain" in config:
         raise ShortsError("narration_gain requires narration")
+    raw_motions = config.get("scene_motion", [])
+    if not isinstance(raw_motions, list) or len(raw_motions) > len(shots):
+        raise ShortsError(f"scene_motion accepts up to {len(shots)} entries")
+    for m in raw_motions:
+        if m not in MOTIONS:
+            raise ShortsError(f"Unknown scene_motion value: {m!r}")
+    scene_motion = tuple(raw_motions)
+    raw_focus = config.get("scene_focus", [])
+    if not isinstance(raw_focus, list) or len(raw_focus) > len(shots):
+        raise ShortsError(f"scene_focus accepts up to {len(shots)} entries")
+    scene_focus_list = []
+    for f in raw_focus:
+        if type(f) not in (int, float) or not math.isfinite(f) or not 0 <= f <= 1:
+            raise ShortsError("scene_focus values must be numbers from 0 to 1")
+        scene_focus_list.append(float(f))
+    scene_focus = tuple(scene_focus_list)
     effects = []
     items = config.get("effects", [])
     if not isinstance(items, list) or len(items) > 64:
@@ -196,7 +238,17 @@ def project(path: Path) -> Project:
             raise ShortsError(f"Effect at {at} ms starts outside the project")
         effects.append(Track(asset(item.get("path"), "effect"), at, _gain(item.get("gain", 1))))
     result = Project(
-        tuple(sources), style, video, tokens, shots, backgrounds, narration, effects, duration
+        tuple(sources),
+        style,
+        video,
+        tokens,
+        shots,
+        backgrounds,
+        narration,
+        effects,
+        duration,
+        scene_motion,
+        scene_focus,
     )
     for token in tokens:
         if (token.end - token.start) * video.fps < 1000:

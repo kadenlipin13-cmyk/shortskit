@@ -17,6 +17,50 @@ def dimensions(width: int) -> tuple[int, int]:
     return width, width * 16 // 9
 
 
+def _scene_framing(
+    width: int, height: int, fps: int, frames: int, motion: str, focus: float
+) -> str:
+    """Build per-scene smart-focus cropping and kinetic camera motion."""
+    if motion == "none" and abs(focus - 0.5) < 1e-4:
+        return (
+            f"scale={width}:{height}:force_original_aspect_ratio=increase:"
+            f"force_divisible_by=2,crop={width}:{height}"
+        )
+    if motion == "none":
+        return (
+            f"scale={width}:{height}:force_original_aspect_ratio=increase:"
+            f"force_divisible_by=2,crop={width}:{height}:round((iw-{width})*{focus:.4f}):(ih-{height})/2"
+        )
+    if motion == "punch":
+        zw = (int(width * 1.12) // 2) * 2
+        zh = (int(height * 1.12) // 2) * 2
+        return (
+            f"scale={zw}:{zh}:force_original_aspect_ratio=increase:"
+            f"force_divisible_by=2,crop={width}:{height}:round((iw-{width})*{focus:.4f}):(ih-{height})/2"
+        )
+    denom = max(1, frames - 1)
+    if motion in ("pan_right", "pan_left"):
+        zw = (int(width * 1.14) // 2) * 2
+        zh = (int(height * 1.14) // 2) * 2
+        prog = rf"min(1\,n/{denom})" if motion == "pan_right" else rf"max(0\,1-n/{denom})"
+        return (
+            f"scale={zw}:{zh}:force_original_aspect_ratio=increase:"
+            f"force_divisible_by=2,crop={width}:{height}:x='(iw-ow)*{prog}':y='(ih-oh)/2'"
+        )
+    # zoom_in / zoom_out
+    z_expr = (
+        rf"min(1.12\,1+0.12*on/{denom})"
+        if motion == "zoom_in"
+        else rf"max(1\,1.12-0.12*on/{denom})"
+    )
+    return (
+        f"scale={width}:{height}:force_original_aspect_ratio=increase:"
+        f"force_divisible_by=2,crop={width}:{height}:round((iw-{width})*{focus:.4f}):(ih-{height})/2,"
+        f"zoompan=z='{z_expr}':d=1:x='(iw-iw/zoom)*{focus:.4f}':y='(ih-ih/zoom)/2':"
+        f"s={width}x{height}:fps={fps},trim=end_frame={frames}"
+    )
+
+
 def graph(p: Project, width: int = 1080) -> tuple[list[str], str]:
     width, height = dimensions(width)
     fps = p.video.fps
@@ -30,39 +74,79 @@ def graph(p: Project, width: int = 1080) -> tuple[list[str], str]:
         if not still:
             inputs += ["-stream_loop", "-1"]
         inputs += ["-threads", "1", *input_args(path, "video")]
+        scene_frames = b - a
+        motion = p.scene_motion[i] if i < len(p.scene_motion) else p.video.motion
+        focus = p.scene_focus[i] if i < len(p.scene_focus) else 0.5
         chain = f"[{i}:V:0]setpts=PTS-STARTPTS,"
         if still:
             chain += "loop=loop=-1:size=1:start=0,setpts=N/(" + str(fps) + "*TB),"
         chain += (
-            f"fps={fps},trim=end_frame={b - a},scale={width}:{height}:force_original_aspect_ratio=increase:"
-            f"force_divisible_by=2,crop={width}:{height},setsar=1,format=yuv420p,settb=AVTB,"
-            f"setpts=N/({fps}*TB)"
+            f"fps={fps},trim=end_frame={scene_frames},"
+            + _scene_framing(width, height, fps, scene_frames, motion, focus)
+            + f",setsar=1,format=yuv420p,settb=AVTB,setpts=N/({fps}*TB)"
         )
         if p.video.transition == "dip":
             frames = p.frame(p.video.fade_ms)
             if i:
                 chain += f",fade=in:s=0:n={frames}"
             if i < len(p.shots) - 1:
-                chain += f",fade=out:s={b - a - frames}:n={frames}"
+                chain += f",fade=out:s={scene_frames - frames}:n={frames}"
         labels.append(f"[v{i}]")
         filters.append(chain + labels[-1])
     subtitles = ",ass=words.ass" if p.tokens else ""
     filters.append(
         "".join(labels) + f"concat=n={len(labels)}:v=1:a=0,setpts=N/({fps}*TB){subtitles}[outv]"
     )
+    samples = p.duration * 48
+    voice_labels = []
+    fx_labels = []
     audio = []
     for i, t in enumerate(p.tracks):
         inputs += input_args(t.path, "audio")
-        audio.append(f"[a{i}]")
-        filters.append(
+        label = f"[a{i}]"
+        audio.append(label)
+        chain = (
             f"[{i + len(labels)}:a:0]asetpts=PTS-STARTPTS,aresample=48000,"
-            "aformat=sample_fmts=fltp:channel_layouts=stereo,"
-            f"volume={t.gain},adelay={t.at}:all=1" + audio[-1]
+            "aformat=sample_fmts=fltp:channel_layouts=stereo"
         )
-    if audio:
+        if p.video.voice_polish and t.role == "voice":
+            chain += ",highpass=f=80,acompressor=threshold=-18dB:ratio=3:attack=8:release=120"
+        chain += f",volume={t.gain},adelay={t.at}:all=1" + label
+        filters.append(chain)
+        if t.role == "voice":
+            voice_labels.append(label)
+        else:
+            fx_labels.append(label)
+    if p.video.ducking and voice_labels and fx_labels:
+        if len(voice_labels) > 1:
+            filters.append(
+                "".join(voice_labels)
+                + f"amix=inputs={len(voice_labels)}:normalize=0:duration=longest,"
+                f"apad,atrim=end_sample={samples},asplit=2[vmix][vsc]"
+            )
+        else:
+            filters.append(
+                f"{voice_labels[0]}apad,atrim=end_sample={samples},asplit=2[vmix][vsc]"
+            )
+        if len(fx_labels) > 1:
+            filters.append(
+                "".join(fx_labels)
+                + f"amix=inputs={len(fx_labels)}:normalize=0:duration=longest,"
+                f"apad,atrim=end_sample={samples}[fxraw]"
+            )
+        else:
+            filters.append(f"{fx_labels[0]}apad,atrim=end_sample={samples}[fxraw]")
+        filters.append(
+            "[fxraw][vsc]sidechaincompress=threshold=0.02:ratio=6:attack=15:release=250:makeup=1[fxduck]"
+        )
+        filters.append(
+            "[vmix][fxduck]amix=inputs=2:normalize=0:duration=longest,"
+            f"alimiter=limit=0.95:latency=1,apad,atrim=end_sample={samples}[outa]"
+        )
+    elif audio:
         filters.append(
             "".join(audio) + f"amix=inputs={len(audio)}:normalize=0:duration=longest,"
-            f"alimiter=limit=0.95:latency=1,apad,atrim=end_sample={p.duration * 48}[outa]"
+            f"alimiter=limit=0.95:latency=1,apad,atrim=end_sample={samples}[outa]"
         )
     return inputs, ";\n".join(filters)
 

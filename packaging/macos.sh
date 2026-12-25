@@ -2,7 +2,7 @@
 # Package, mount read-only, then copy the installed app out of the disk image.
 set -euo pipefail
 app="ShortsKit Studio.app"
-dmg="artifacts/ShortsKit-Studio-0.2.0-macOS-arm64.dmg"
+dmg="artifacts/ShortsKit-Studio-0.3.0-macOS-arm64.dmg"
 [[ "$(uname -m)" == arm64 ]]
 mkdir -p artifacts
 stage="$(mktemp -d)"

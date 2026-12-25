@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.3.0 — Built-In Local AI Director & Kinetic Editing
+
+- Added a standalone, zero-dependency, 100% local AI engine (`shortskit.ai`)
+  that runs offline with no API keys or cloud uploads:
+  - Retention & pacing scoring (0–100 + grade), hook diagnostics, weak-outro
+    loop-seam detection, and per-scene timeline retention heatmap.
+  - NLP power-word classifier, local title ideas, and hook-tightening tips.
+  - Local audio AI: adaptive voice-activity/dead-air detection and rhythmic
+    beat/onset detection for automatic beat-synced cuts.
+  - Local vision AI: per-scene visual saliency smart-focus framing (horizontal
+    subject center tracking for 9:16 crops).
+  - One-click **Auto-Direct** (fully undoable) and optional strictly-local
+    Ollama bridge (restricted to `localhost` / `127.0.0.1` / `::1`).
+- Added `shortskit ai analyze`, `shortskit ai direct`, and `shortskit ai beats`
+  CLI commands.
+- Added kinetic caption features: **Bounce** and **Karaoke** animations,
+  3-word rolling **Highlight** caption mode, per-word **Power word** emphasis,
+  inline `*word*` emphasis syntax in `split`, and customizable `accent_color`.
+- Added per-scene camera motion (`zoom_in`, `zoom_out`, `pan_left`, `pan_right`,
+  `punch`) and smart `scene_focus` framing in the FFmpeg renderer.
+- Added **Auto-duck FX** (`sidechaincompress`) and **Voice clarity polish**
+  (`highpass` + `acompressor`) audio mixing options.
+- Added Shorts/TikTok/Reels **Safe-Zone overlays**, **Loop Seam Preview**
+  (last 1.5s wrapping seamlessly to 0:00), beat tick markers, and **Pulse** /
+  **Cinema** presets in ShortsKit Studio.
+
 ## 0.2.0 — ShortsKit Studio
 
 - Added an optional desktop editor with four tracks, preview playback, undo,

@@ -187,3 +187,24 @@ def test_filter_graph_cli_compatibility(version, flag):
     from shortskit.render import graph_option
 
     assert graph_option("ffmpeg version " + version) == flag
+
+
+@needs_ffmpeg
+def test_real_kinetic_render_with_motion_and_ducking(config, tmp_path):
+    silent_fixture(tmp_path / "voice.wav", 1200)
+    silent_fixture(tmp_path / "fx.wav", 400)
+    path = config(
+        'narration="voice.wav"\nscene_motion=["zoom_in","punch"]\nscene_focus=[0.25,0.75]\n'
+        '[[effects]]\npath="fx.wav"\nat=0.2\ngain=0.6\n'
+        '[style]\nanimation="bounce"\ncaption_mode="highlight"\naccent_color="#FFE780"\n'
+        "[video]\nfps=30\nducking=true\nvoice_polish=true\n",
+        "00:00.000 --> 00:01.200\nNever blink. Watch now!",
+    )
+    out = tmp_path / "kinetic.mp4"
+    render(project(path), out)
+    video = media.probe(out, "video")
+    assert video["nb_frames"] == "36"
+    assert (video["width"], video["height"]) == (1080, 1920)
+    audio = media.probe(out, "audio")
+    assert audio["codec_name"] == "aac" and abs(audio["ms"] - 1200) < 40
+    assert main(["ai", "beats", str(tmp_path / "voice.wav")]) == 0
