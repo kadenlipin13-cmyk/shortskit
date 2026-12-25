@@ -1,6 +1,6 @@
 # Security policy
 
-Security fixes target the latest released minor series, starting with 0.1.x.
+Security fixes target the latest released minor series, currently 0.2.x.
 Use a maintained Python and patched FFmpeg build. FFmpeg and installed
 fonts are external dependencies.
 
@@ -28,3 +28,10 @@ values. It does not isolate decoders or limit every resource. Run untrusted
 material in a separate sandbox with restricted access to files and resources.
 Keep writable output directories private. Treat diagnostic paths and logs as
 potentially sensitive. Use a trusted PATH and working directory.
+
+Studio projects also reference local files and opening them starts media
+analysis and preview automatically. Inspect unfamiliar JSON before opening
+it. Configure only trusted native tools in Media setup. The desktop app
+loads Qt playback libraries and PocketSphinx locally. Keep these updated
+by rebuilding or installing an updated desktop package. Review the
+[dependency notices](packaging/licenses/NOTICES.md) when packaging.

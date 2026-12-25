@@ -1,7 +1,7 @@
 # Developer guide
 
 Start with [CONTRIBUTING.md](../CONTRIBUTING.md) for setup. The command-line
-interface and [file formats](projects.md) are the public contract for 0.1.
+interface and [file formats](projects.md) are the public contract for the CLI.
 The Python modules are internal and may evolve.
 
 ## How a render works
@@ -20,7 +20,7 @@ The Python modules are internal and may evolve.
 5. `subtitles.py` generates ASS events with script coordinates, a style and
    per-word override tags. Caption text is kept out of filter expressions.
 6. `render.py` builds a single FFmpeg graph. Each scene has a decoder, trim
-   and scale chain. Concatenated video runs through libass once. Audio is
+   and scale chain. Concatenated video runs through libass once when captions are present. Audio is
    resampled, delayed, mixed, limited and trimmed separately. The encoder
    timeout is the larger of three minutes and 100 times project duration.
 7. `files.py` stages output on the destination volume. After verifying stream
@@ -60,10 +60,45 @@ renders. Inspect the first and final frames, caption changes, crop, gap and
 cut at 2.30 seconds. For audio, supply an original or licensed clip with a
 clear onset, place it at a scene boundary, then check the decoded waveform
 against that frame. Review dependencies, test results and the changelog
-before tagging. For v0.1.0, a one-time GitHub Actions job publishes the wheel and source
-distribution only after the test matrix passes on the first update to
-`main` from the repository's initial commit. Later pushes do not publish
-releases.
+before tagging.
+
+## Desktop development
+
+Use Python 3.11 with the media tools on PATH. From the repository root
+in an activated virtual environment, run the following commands.
+
+```sh
+python -m pip install -e ".[studio,dev]" pyinstaller==6.22.3
+shortskit-studio
+python packaging/freeze.py
+```
+
+The last command targets the native desktop OS. On Apple silicon, run
+`bash packaging/macos.sh "$TMPDIR"` to create, mount and copy the DMG.
+Use a fresh destination if Studio already exists there. On x64 Windows,
+compile `packaging/windows.iss` with Inno Setup 6 and install the resulting
+EXE. The workflow shows the noninteractive install command.
+Run `python packaging/verify.py "/path/to/installed/executable"` against
+the .exe or the binary inside Contents/MacOS. The test downloads the
+[CMU PocketSphinx test utterance](https://github.com/cmusphinx/pocketsphinx/blob/f20ff1b7a5db64c5e892a798479e20df86e79a35/test/data/goforward.raw)
+and verifies its digest before use. Normal editor operation is offline.
+
+The optional studio package keeps Qt imports separate from the CLI.
+`model.Edit` validates a timeline and compiles it to a ShortsKit Project.
+A 220 ms single-shot timer coalesces preview edits. The editor cancels
+obsolete encoders and checks revision numbers before displaying a result.
+Qt workers handle media analysis, speech decoding and both render paths.
+The CLI and editing model have a coverage threshold. Qt integration and
+speech are exercised separately by `studio/smoke.py` in the installed apps.
+These checks use offscreen Qt widgets, actual media playback, mouse and
+drop events, speech recognition and both export sizes. Also check native
+dialogs, OS prompts and sound manually before distributing signed builds.
+
+The v0.2.0 release job runs only on the main branch update from the
+v0.1.0 commit. It requires the full test matrix, downloads both tested
+installers, checks the Python distributions in fresh environments and
+publishes the packages, checksums, screenshots, guide and release notes.
+Future releases require an explicit workflow update.
 
 ## Example assets
 
@@ -71,6 +106,6 @@ The original moonlit PNG and moving sunrise MP4 were created for this
 repository from procedural gradients, disks and layered ridge lines.
 The sunrise uses a small looping zoom. Both are silent and included under
 the repository MIT license, along with the example captions and the frame
-strip extracted from the rendered video. No font or FFmpeg binary is bundled.
+strip extracted from the rendered video. Desktop builds include Qt playback libraries. The render executables and fonts are external.
 The source distribution includes examples. The wheel contains the CLI and
 library, so keep a checkout for examples.

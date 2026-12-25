@@ -1,11 +1,44 @@
-# ShortsKit
+# ShortsKit Studio
 
-**Turn a script or timestamped transcript into a captioned vertical video.**
+**Edit a vertical video on your desktop or automate a batch of shorts with Python.**
 
-ShortsKit is a local Python CLI for creators and developers making YouTube Shorts,
-TikToks and Instagram Reels. Keep your timing, media and style in ordinary files.
-Render a new cut with one command. No account, paid API or Python runtime
-dependency is required beyond the standard library.
+ShortsKit is an open-source editor and rendering toolkit for YouTube Shorts,
+TikToks and Instagram Reels. Preview, speech recognition and export run locally.
+No account, paid API or subscription is required.
+
+[GitHub Releases](https://github.com/kadenlipin13-cmyk/shortskit/releases) ·
+[Studio guide](docs/studio.md) · [CLI quickstart](#first-render) ·
+[Development](docs/development.md) · [MIT license](LICENSE)
+
+![ShortsKit Studio with a live vertical preview, caption styling and the four-track timeline](docs/studio-dark.png)
+
+## Get the desktop app
+
+1. Get the **Apple silicon Mac .dmg** or **Windows x64 .exe** from the
+   [v0.2.0 release](https://github.com/kadenlipin13-cmyk/shortskit/releases/tag/v0.2.0).
+   Drag Studio to Applications on Mac or run Setup on Windows.
+2. Install a full **FFmpeg 6.1+** build with ffprobe, libass, libx264 and AAC.
+   The [setup guide](docs/studio.md#installation) covers both platforms.
+3. Open Studio. Use **File → Media setup** if prompted. Press Play to explore
+   the included Horizon example, then try **Export MP4**.
+
+The Mac build is ad hoc signed and unnotarized. Windows Setup is unsigned.
+Review the installation guide and checksums before opening downloaded files.
+The desktop installers include Python and the English speech model.
+
+| In Studio | What you can do |
+| --- | --- |
+| Media and timeline | Drop images, videos, voice and effects onto four tracks. Reorder scenes and align sounds using waveforms. |
+| Script | Estimate scenes from text, transcribe spoken English offline, or import SRT, VTT and JSON. Check automatic captions by ear. |
+| Captions and clips | Edit individual words, timing, type, outline, color and animation. Save a template with cuts or dips through black. |
+| Projects | Undo and redo, switch themes and reopen .shortskit files. Keep the original media with the project. |
+| Preview and delivery | Scrub a 360 × 640 playback copy. Export 1080 × 1920 or 2160 × 3840 MP4 from the originals. |
+
+## Automate with the CLI
+
+The original Python command-line tool runs on macOS, Windows and Linux.
+It uses the standard library and external FFmpeg tools. TOML projects let
+you keep timing, assets and styling under version control.
 
 ![Four frames from the studio render showing captions over a moonlit mountain range and sunrise](docs/horizon.jpg)
 
@@ -28,11 +61,11 @@ with `ffprobe`, libass, libx264 and AAC. Make sure both executables are on your 
 | Other Linux distributions | Install FFmpeg, ffprobe and a font such as Liberation Sans through your distribution. |
 
 For the CLI alone, download the **.whl** file from [GitHub Releases](https://github.com/kadenlipin13-cmyk/shortskit/releases).
-Run `python -m pip install shortskit-0.1.0-py3-none-any.whl` in the download
+Run `python -m pip install shortskit-0.2.0-py3-none-any.whl` in the download
 folder using an activated virtual environment. Run `shortskit doctor` to check FFmpeg.
 
 For the **examples**, use Git to clone the repository as shown below. You can
-also extract the **shortskit-0.1.0.tar.gz** source distribution, enter its
+also extract the **shortskit-0.2.0.tar.gz** source distribution, enter its
 directory and start at the virtual environment step. Substitute `python3` or
 `py` for `python` if needed.
 
@@ -99,7 +132,7 @@ JSON times are in seconds. Leave a gap between cues for silence.
 Word-level timings are preserved to the millisecond. Rendering and `convert --words`
 divide multiword cues evenly. Plain `convert` keeps cue boundaries. Styling,
 layout metadata and inline karaoke timestamps are discarded on subtitle import.
-ShortsKit does not transcribe audio.
+Use Studio’s Script tab for offline English transcription. The CLI accepts existing captions.
 
 ## Make it yours
 

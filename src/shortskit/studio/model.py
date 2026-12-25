@@ -1,0 +1,273 @@
+"""Editable timeline, JSON interchange, and adapter for ShortsKit's renderer."""
+
+import json
+import os
+from dataclasses import asdict, dataclass, field, replace
+from pathlib import Path
+
+from shortskit import ShortsError, captions
+from shortskit.captions import Cue
+from shortskit.files import read, staged
+from shortskit.media import AUDIO, IMAGE, MOVIE
+from shortskit.project import Project, Style, Track, Video, _gain, _integer, _settings
+
+MAX = 600_000
+MIN = 100
+VISUAL = {**IMAGE, **MOVIE}
+PRESETS = {
+    "Lumen": (
+        Style(size=146, color="#E1FF75", outline=4),
+        Video(transition="dip", fade_ms=100),
+    ),
+    "Paper": (
+        Style(font="Georgia", size=124, position="center", animation="fade", outline=2),
+        Video(),
+    ),
+    "Signal": (
+        Style(size=162, color="#FFBE66", position="upper", animation="rise", outline=8),
+        Video(),
+    ),
+}
+
+
+@dataclass(frozen=True)
+class Clip:
+    path: str
+    length: int
+    start: int = 0
+    gain: float = 1.0
+
+    @property
+    def end(self):
+        return self.start + self.length
+
+
+def timecode(ms):
+    return f"{ms // 60000:02}:{ms // 1000 % 60:02}.{ms % 1000 // 10:02}"
+
+
+def require(condition, message):
+    if not condition:
+        raise ShortsError(message)
+
+
+@dataclass
+class Edit:
+    assets: list[str] = field(default_factory=list)
+    video: list[Clip] = field(default_factory=list)
+    words: list[Cue] = field(default_factory=list)
+    voice: list[Clip] = field(default_factory=list)
+    fx: list[Clip] = field(default_factory=list)
+    style: Style = PRESETS["Lumen"][0]
+    settings: Video = PRESETS["Lumen"][1]
+    script: str = ""
+    wpm: int = 150
+    limit: int = 8
+
+    @property
+    def duration(self):
+        return max(
+            sum(c.length for c in self.video),
+            self.words[-1].end if self.words else 0,
+            max((c.end for c in self.voice + self.fx), default=0),
+        )
+
+    def intervals(self, lane):
+        if lane == "video":
+            t = 0
+            for i, c in enumerate(self.video):
+                end = t + c.length if i < len(self.video) - 1 else self.duration
+                yield t, end
+                t += c.length
+        else:
+            for c in getattr(self, lane):
+                yield c.start, c.end
+
+    def arrange(self, tokens):
+        """Rebuild scene boundaries and reuse the existing visual sequence."""
+        self.words = captions.words(tokens, limit=10000)
+        shots = captions.scenes(self.words, self.limit)
+        require(
+            len(shots) <= 100,
+            "More than 100 scenes. Raise the word limit or shorten the script.",
+        )
+        paths = [c.path for c in self.video] or [
+            p for p in self.assets if Path(p).suffix.lower() in VISUAL
+        ]
+        if paths:
+            starts = [0, *[c.start for c in shots[1:]], self.words[-1].end]
+            self.video = [
+                Clip(paths[i % len(paths)], starts[i + 1] - a)
+                for i, a in enumerate(starts[:-1])
+            ]
+
+    def breakdown(self):
+        self.arrange(captions.split_script(self.script, self.wpm, self.limit))
+
+    def add(self, lane, clip, index=None):
+        if clip.path not in self.assets:
+            self.assets.append(clip.path)
+        items = getattr(self, lane)
+        items.insert(len(items) if index is None else index, clip)
+
+    def check(self):
+        require(
+            isinstance(self.script, str) and len(self.script) <= 100000,
+            "Invalid or excessively long script",
+        )
+        require(
+            len(self.assets) <= 250
+            and len(self.video) <= 100
+            and len(self.voice) + len(self.fx) <= 64,
+            "Limit per project is 250 assets, 100 scenes and 64 audio clips",
+        )
+        _integer(self.wpm, "Words/min", 30, 400)
+        _integer(self.limit, "Words/scene", 1, 200)
+        _settings({}, self.template())
+        require(len(self.words) <= 10000, "Up to 10,000 words per project")
+        if self.words:
+            for c in self.words:
+                _integer(c.start, "Caption position", 0, MAX)
+                _integer(c.end, "Caption end", 1, MAX)
+                require(
+                    isinstance(c.text, str)
+                    and c.text == c.text.strip()
+                    and len(c.text.split()) == 1,
+                    "Each caption must be one word",
+                )
+                require(
+                    (c.end - c.start) * self.settings.fps >= 1000,
+                    "Each word needs at least one frame",
+                )
+            captions.checked(self.words)
+        for lane in ("video", "voice", "fx"):
+            for clip in getattr(self, lane):
+                require(clip.path in self.assets, "Timeline references an unknown asset")
+                require(
+                    Path(clip.path).suffix.lower() in (VISUAL if lane == "video" else AUDIO),
+                    "Wrong type of media for this track",
+                )
+                _integer(clip.length, "Clip length", MIN if lane == "video" else 1, MAX)
+                _integer(clip.start, "Clip position", 0, MAX)
+                _gain(clip.gain)
+        require(self.duration <= MAX, "Studio supports up to ten minutes per project")
+
+    def compile(self):
+        self.check()
+        require(self.video, "Add an image or video to the Scene track first.")
+        shots = [Cue(a, b, "") for a, b in self.intervals("video")]
+        settings = self.settings
+        if settings.transition == "dip" and len(shots) > 1:
+            shortest = min(c.end - c.start for c in shots)
+            require(
+                shortest >= 2 * settings.fade_ms,
+                "A scene is too short for the dip. Shorten the fade or use Cut.",
+            )
+        return Project(
+            tuple(Path(p) for p in self.assets),
+            self.style,
+            settings,
+            self.words,
+            shots,
+            [Path(c.path) for c in self.video],
+            None,
+            [Track(Path(c.path), c.start, c.gain) for c in self.voice + self.fx],
+            self.duration,
+        )
+
+    def template(self):
+        return {"style": asdict(self.style), "video": asdict(self.settings)}
+
+    def apply_template(self, data):
+        require(
+            isinstance(data, dict) and set(data) == {"style", "video"},
+            "Expected a Studio style and video template",
+        )
+        self.style, self.settings = _settings({}, data)
+
+    def save(self, path):
+        self.check()
+        data = asdict(self)
+        for key in ("video", "voice", "fx"):
+            for c in data[key]:
+                c["path"] = self.assets.index(c["path"])
+
+        def relative(p):
+            try:
+                return Path(os.path.relpath(p, path.parent)).as_posix()
+            except ValueError:
+                return p
+
+        data["assets"] = [relative(p) for p in self.assets]
+        data["format"] = "shortskit/1"
+        save_json(path, data, self.assets)
+
+    @classmethod
+    def load(cls, path):
+        d = json.loads(read(path))
+        require(
+            isinstance(d, dict) and d.get("format") == "shortskit/1",
+            "Unrecognized Studio project",
+        )
+        try:
+            edit = cls(script=d["script"], limit=d["limit"], wpm=d["wpm"])
+            edit.apply_template({"style": d["style"], "video": d["settings"]})
+            require(
+                isinstance(d["assets"], list) and len(d["assets"]) <= 250, "Invalid media list"
+            )
+            for item in d["assets"]:
+                require(
+                    isinstance(item, str)
+                    and not item.startswith(("//", "\\\\"))
+                    and Path(item).suffix.lower() in (VISUAL | AUDIO),
+                    "Invalid local asset",
+                )
+                source = (path.parent / item).resolve()
+                require(source.is_file(), f"Missing media. Restore the file at {source}")
+                edit.assets.append(str(source))
+            for lane in ("video", "voice", "fx"):
+                for c in d[lane]:
+                    idx = _integer(c["path"], "Asset index", 0, len(edit.assets) - 1)
+                    getattr(edit, lane).append(Clip(**{**c, "path": edit.assets[idx]}))
+            edit.words = [Cue(**c) for c in d["words"]]
+            edit.check()
+            return edit
+        except (TypeError, KeyError, IndexError, AttributeError) as exc:
+            raise ShortsError(f"Invalid Studio project data ({exc})") from exc
+
+
+def save_json(path, data, assets):
+    with staged(path, True, tuple(map(Path, assets))) as temp:
+        encoded = json.dumps(data, ensure_ascii=False, indent=2).encode("utf8")
+        require(len(encoded) <= 4_000_000, "Project exceeds the 4 MB file limit")
+        temp.write_bytes(encoded)
+
+
+def move(edit, lane, index, destination, *, edge=False):
+    items = getattr(edit, lane)
+    clip = items[index]
+    if lane == "video":
+        if edge:
+            a, _ = list(edit.intervals(lane))[index]
+            items[index] = replace(clip, length=max(MIN, destination - a))
+        else:
+            items.insert(destination, items.pop(index))
+    elif lane == "words":
+        low = items[index - 1].end if index else 0
+        high = items[index + 1].start if index + 1 < len(items) else MAX
+        length = clip.end - clip.start
+        if edge:
+            items[index] = replace(
+                clip,
+                end=min(
+                    high,
+                    max(
+                        clip.start + (999 + edit.settings.fps) // edit.settings.fps, destination
+                    ),
+                ),
+            )
+        else:
+            start = min(high - length, max(low, destination))
+            items[index] = replace(clip, start=start, end=start + length)
+    else:
+        items[index] = replace(clip, start=max(0, min(MAX - clip.length, destination)))
