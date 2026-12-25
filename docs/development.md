@@ -94,11 +94,10 @@ These checks use offscreen Qt widgets, actual media playback, mouse and
 drop events, speech recognition and both export sizes. Also check native
 dialogs, OS prompts and sound manually before distributing signed builds.
 
-The v0.2.0 release job runs only on the main branch update from the
-v0.1.0 commit. It requires the full test matrix, downloads both tested
-installers, checks the Python distributions in fresh environments and
-publishes the packages, checksums, screenshots, guide and release notes.
-Future releases require an explicit workflow update.
+CI runs the full test matrix and desktop installer checks on Linux, Windows
+and macOS and uploads verified installer artifacts for review. Future releases
+are tagged and published explicitly after the matrix passes and Python
+distributions are verified in fresh environments.
 
 ## Example assets
 

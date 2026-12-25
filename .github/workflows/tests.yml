@@ -5,6 +5,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 permissions:
   contents: read
 
@@ -102,62 +106,3 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
-
-  publish:
-    name: Publish ShortsKit v0.2.0
-    needs: test
-    # One-time release from the v0.1.0 main branch. Never publish from PRs or later pushes.
-    if: >-
-      github.event_name == 'push' &&
-      github.repository == 'kadenlipin13-cmyk/shortskit' &&
-      github.ref == 'refs/heads/main' &&
-      github.event.before == '1f5ec3b77c59b45bf53cbedd0ad9d3269bd688d3'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 12
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
-        with:
-          python-version: '3.11'
-      - name: Build and verify both distributions
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg fonts-liberation
-          python -m pip install "build>=1,<2"
-          python -m build
-          python -m venv "$RUNNER_TEMP/wheel"
-          source "$RUNNER_TEMP/wheel/bin/activate"
-          python -m pip install --no-index dist/shortskit-0.2.0-py3-none-any.whl
-          python -m pip check
-          test "$(shortskit --version)" = "0.2.0"
-          shortskit doctor
-          tar -xzf dist/shortskit-0.2.0.tar.gz -C "$RUNNER_TEMP"
-          cd "$RUNNER_TEMP/shortskit-0.2.0"
-          shortskit render examples/studio/project.toml -o renders/horizon.mp4
-          python -m venv "$RUNNER_TEMP/source"
-          source "$RUNNER_TEMP/source/bin/activate"
-          python -m pip install .
-          shortskit check examples/studio/project.toml
-          shortskit render examples/quickstart/project.toml -o renders/quickstart.mp4
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
-        with:
-          pattern: studio-*
-          path: artifacts
-          merge-multiple: true
-      - name: Publish the verified packages at the tested commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
-          test -s artifacts/ShortsKit-Studio-0.2.0-macOS-arm64.dmg
-          test -s artifacts/ShortsKit-Studio-0.2.0-Windows-x64.exe
-          (cd artifacts && sha256sum *.dmg *.exe) > SHA256SUMS.txt
-          (cd dist && sha256sum *.whl *.tar.gz) >> SHA256SUMS.txt
-          gh release create v0.2.0 --target "$GITHUB_SHA" \
-            --title "ShortsKit Studio v0.2.0" --notes-file docs/release-0.2.0.md \
-            artifacts/*.dmg artifacts/*.exe SHA256SUMS.txt docs/studio-*.png docs/studio.md \
-            dist/shortskit-0.2.0-py3-none-any.whl dist/shortskit-0.2.0.tar.gz

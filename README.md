@@ -1,5 +1,9 @@
 # ShortsKit Studio
 
+[![Test ShortsKit](https://github.com/kadenlipin13-cmyk/shortskit/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/kadenlipin13-cmyk/shortskit/actions/workflows/tests.yml)
+[![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Latest Release](https://img.shields.io/github/v/release/kadenlipin13-cmyk/shortskit)](https://github.com/kadenlipin13-cmyk/shortskit/releases)
+
 **Edit a vertical video on your desktop or automate a batch of shorts with Python.**
 
 ShortsKit is an open-source editor and rendering toolkit for YouTube Shorts,
