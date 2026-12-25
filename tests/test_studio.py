@@ -154,3 +154,22 @@ def test_silent_recordings_never_produce_captions(monkeypatch, sample):
     monkeypatch.setattr(analysis, "pcm", lambda *args: sample * 16000)
     with pytest.raises(ShortsError, match="silent"):
         analysis.transcribe(Clip("silence.wav", 1000))
+
+
+def test_project_save_through_symlinked_dir(tmp_path):
+    media_dir = tmp_path / "media"
+    media_dir.mkdir()
+    src = media_dir / "clip.png"
+    src.touch()
+    real_dir = tmp_path / "deep" / "nested" / "projects"
+    real_dir.mkdir(parents=True)
+    link_dir = tmp_path / "link"
+    try:
+        link_dir.symlink_to(real_dir, target_is_directory=True)
+    except OSError:
+        pytest.skip("symlinks unavailable")
+    e = Edit()
+    e.add("video", Clip(str(src.resolve()), 2000))
+    path = link_dir / "Edit.shortskit"
+    e.save(path)
+    assert Edit.load(path) == e

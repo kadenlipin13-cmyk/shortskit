@@ -192,9 +192,11 @@ class Edit:
             for c in data[key]:
                 c["path"] = self.assets.index(c["path"])
 
+        base = path.parent.resolve()
+
         def relative(p):
             try:
-                return Path(os.path.relpath(p, path.parent)).as_posix()
+                return Path(os.path.relpath(Path(p).resolve(), base)).as_posix()
             except ValueError:
                 return p
 
@@ -222,7 +224,7 @@ class Edit:
                     and Path(item).suffix.lower() in (VISUAL | AUDIO),
                     "Invalid local asset",
                 )
-                source = (path.parent / item).resolve()
+                source = (path.parent.resolve() / item).resolve()
                 require(source.is_file(), f"Missing media. Restore the file at {source}")
                 edit.assets.append(str(source))
             for lane in ("video", "voice", "fx"):
