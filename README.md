@@ -11,7 +11,7 @@ TikToks and Instagram Reels. Preview, local AI analysis, speech recognition and
 export all run locally. No account, paid API or subscription is required.
 
 [GitHub Releases](https://github.com/kadenlipin13-cmyk/shortskit/releases) ·
-[Built-in local AI](#built-in-local-ai) · [Studio guide](docs/studio.md) ·
+[Remix Lab](#remix-lab) · [Built-in local AI](#built-in-local-ai) · [Studio guide](docs/studio.md) ·
 [CLI quickstart](#first-render) · [Development](docs/development.md) · [MIT license](LICENSE)
 
 ![ShortsKit Studio with a live vertical preview, caption styling and the four-track timeline](docs/studio-dark.png)
@@ -19,7 +19,7 @@ export all run locally. No account, paid API or subscription is required.
 ## Get the desktop app
 
 1. Get the **Apple silicon Mac .dmg** or **Windows x64 .exe** from the
-   [v0.3.0 release](https://github.com/kadenlipin13-cmyk/shortskit/releases/tag/v0.3.0).
+   [release assets](https://github.com/kadenlipin13-cmyk/shortskit/releases/latest).
    Drag Studio to Applications on Mac or run Setup on Windows.
 2. Install a full **FFmpeg 6.1+** build with ffprobe, libass, libx264 and AAC.
    The [setup guide](docs/studio.md#installation) covers both platforms.
@@ -38,6 +38,34 @@ The desktop installers include Python and the English speech model.
 | Captions and clips | Switch between Single and 3-word Highlight modes, Pop/Rise/Fade/Bounce/Karaoke animations, accent colors, smart-focus zoom/pan motion and Auto-duck FX. |
 | Projects | Undo and redo, switch themes, preview Shorts/TikTok/Reels safe zones and loop seams, and reopen .shortskit files with original media intact. |
 | Preview and delivery | Scrub a 360 × 640 playback copy. Export 1080 × 1920 or 2160 × 3840 MP4 from the originals. |
+
+## Remix Lab
+
+**Try three openings without juggling three project files.** Open Remix Lab
+from the toolbar. Name your original, click **Keep cut**, then **Generate
+alternate openings**. With at least two phrases, Studio can move up to three
+different lines to the front. The current edit stays in place.
+
+![Remix Lab showing the Horizon transcript, selectable phrases, time budget and alternate cuts](docs/studio-remix.png)
+
+- Select text to extract a clip, remove a passage, move it to the front or
+  repeat it as a teaser. The picture, voice, effects and captions move together.
+- Highlight a must-keep line and set a time budget. **Fit phrases** builds
+  a shorter edit around that line. Listen back and undo in one step.
+- Choose **Export all** for an offline review folder. Switch versions at the
+  same spoken word, save time-stamped notes, and take away captioned videos,
+  optional clean masters, cover images and subtitle files.
+
+[Walk through Remix Lab](docs/studio.md#remix-lab) ·
+[Try the three-cut example](examples/studio/remix.shortskit)
+
+With v0.4.0 installed and a checkout of the examples, run the following
+command from the repository root. Choose a new output folder, then open
+`review/index.html` in a browser.
+
+```sh
+shortskit deliver examples/studio/remix.shortskit -o review --clean
+```
 
 ## Built-in local AI
 
@@ -79,11 +107,11 @@ with `ffprobe`, libass, libx264 and AAC. Make sure both executables are on your 
 | Other Linux distributions | Install FFmpeg, ffprobe and a font such as Liberation Sans through your distribution. |
 
 For the CLI alone, download the **.whl** file from [GitHub Releases](https://github.com/kadenlipin13-cmyk/shortskit/releases).
-Run `python -m pip install shortskit-0.3.0-py3-none-any.whl` in the download
+Run `python -m pip install shortskit-0.4.0-py3-none-any.whl` in the download
 folder using an activated virtual environment. Run `shortskit doctor` to check FFmpeg.
 
 For the **examples**, use Git to clone the repository as shown below. You can
-also extract the **shortskit-0.3.0.tar.gz** source distribution, enter its
+also extract the **shortskit-0.4.0.tar.gz** source distribution, enter its
 directory and start at the virtual environment step. Substitute `python3` or
 `py` for `python` if needed.
 

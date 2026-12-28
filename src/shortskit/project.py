@@ -46,6 +46,8 @@ class Track:
     at: int
     gain: float
     role: str = "effect"
+    offset: int = 0
+    length: int | None = None
 
 
 @dataclass(frozen=True)
@@ -61,6 +63,7 @@ class Project:
     duration: int
     scene_motion: tuple[str, ...] = ()
     scene_focus: tuple[float, ...] = ()
+    scene_offsets: tuple[int, ...] = ()
 
     @property
     def tracks(self) -> list[Track]:

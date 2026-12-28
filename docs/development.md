@@ -108,3 +108,23 @@ the repository MIT license, along with the example captions and the frame
 strip extracted from the rendered video. Desktop builds include Qt playback libraries. The render executables and fonts are external.
 The source distribution includes examples. The wheel contains the CLI and
 library, so keep a checkout for examples.
+
+## Remix Lab internals
+
+- `studio.cuts.splice` accepts ordered, half-open millisecond intervals.
+  Consecutive ranges coalesce. Video cuts retain source offsets on looping
+  movie backgrounds. The audio graph trims after resampling at 48 kHz.
+  Sub-frame caption fragments drop out. Sub-frame scene edges merge into
+  neighboring scenes. Each retained range needs at least one video frame.
+- `studio.remix.fit` ranks phrases with a bounded knapsack search. It reserves
+  locked phrases first and tracks exact cost within 50 ms buckets. New edits
+  are validated against the same constraints as manual cuts.
+- `load_project` and `save_project` in that module preserve the active Edit
+  and the version map. Use these when round-tripping a complete project.
+  `Edit.load` reads only the active cut. Studio treats snapshots as immutable
+  and replaces the map on each change.
+- `studio.delivery.deliver` accepts named edits, a new output directory,
+  a progress callback and a threading.Event for cancellation. The generated
+  HTML uses escaped JSON and DOM text nodes. To exercise the browser, export
+  the remix example, pause on “changes” in cut 1 around 0.8 s, add a note,
+  and switch to cut 2. Check for “changes” near 3 s. Click the note to return.

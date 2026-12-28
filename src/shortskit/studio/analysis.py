@@ -50,11 +50,23 @@ def decode(path, kind, options):
     return result.stdout
 
 
-def pcm(path, rate):
+def pcm(path, rate, offset=0, length=MAX):
     return decode(
         path,
         "audio",
-        ["-vn", "-t", str(MAX / 1000), "-ac", "1", "-ar", str(rate), "-f", "s16le"],
+        [
+            "-vn",
+            "-ss",
+            str(offset / 1000),
+            "-t",
+            str(length / 1000),
+            "-ac",
+            "1",
+            "-ar",
+            str(rate),
+            "-f",
+            "s16le",
+        ],
     )
 
 
@@ -121,7 +133,7 @@ def inspect(path):
 
 def transcribe(clip):
     """PocketSphinx frame positions use inclusive end points at 100 Hz."""
-    raw = pcm(clip.path, 16000)
+    raw = pcm(clip.path, 16000, clip.offset, clip.length)
     # The language model can emit words on a silent clip in full-utterance mode.
     # Reject silence and near-zero digital noise before initializing the decoder.
     levels = array("h", raw)

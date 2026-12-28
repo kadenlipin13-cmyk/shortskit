@@ -197,7 +197,14 @@ def check(p: Project) -> str:
                 f"and project duration ({p.duration} ms)"
             )
     for track in p.effects:
-        if track.at + lengths[track.path] > p.duration + 20:
+        available = lengths[track.path] - track.offset
+        length = available if track.length is None else track.length
+        if available <= 0 or length > available + 20:
+            raise ShortsError(
+                f"Audio trim exceeds source duration for {track.path}. "
+                "Shorten the clip or use an earlier source offset."
+            )
+        if track.at + length > p.duration + 20:
             raise ShortsError(
                 f"Effect {track.path} runs past project end. Move it earlier or increase duration"
             )

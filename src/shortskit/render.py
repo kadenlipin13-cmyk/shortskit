@@ -80,6 +80,9 @@ def graph(p: Project, width: int = 1080) -> tuple[list[str], str]:
         chain = f"[{i}:V:0]setpts=PTS-STARTPTS,"
         if still:
             chain += "loop=loop=-1:size=1:start=0,setpts=N/(" + str(fps) + "*TB),"
+        elif i < len(p.scene_offsets) and p.scene_offsets[i]:
+            # Trim on the looped stream so source in-points can cross its EOF.
+            chain += f"trim=start={p.scene_offsets[i] / 1000:.3f},setpts=PTS-STARTPTS,"
         chain += (
             f"fps={fps},trim=end_frame={scene_frames},"
             + _scene_framing(width, height, fps, scene_frames, motion, focus)
@@ -109,6 +112,11 @@ def graph(p: Project, width: int = 1080) -> tuple[list[str], str]:
             f"[{i + len(labels)}:a:0]asetpts=PTS-STARTPTS,aresample=48000,"
             "aformat=sample_fmts=fltp:channel_layouts=stereo"
         )
+        if t.offset or t.length is not None:
+            chain += f",atrim=start_sample={t.offset * 48}"
+            if t.length is not None:
+                chain += f":end_sample={(t.offset + t.length) * 48}"
+            chain += ",asetpts=PTS-STARTPTS"
         if p.video.voice_polish and t.role == "voice":
             chain += ",highpass=f=80,acompressor=threshold=-18dB:ratio=3:attack=8:release=120"
         chain += f",volume={t.gain},adelay={t.at}:all=1" + label

@@ -165,19 +165,23 @@ class Timeline(QWidget):
                         values = data.peaks
                         p.setPen(QPen(QColor(tone), 1.6))
                         for x in range(max(rect.x() + 2, left), min(rect.right(), right), 3):
-                            f = len(values) / rect.width()
-                            k = int((x - rect.x()) * f)
+                            f = clip.length / (25 * rect.width())
+                            origin = clip.offset / 25
+                            k = int(origin + (x - rect.x()) * f)
                             level = max(
-                                values[k : max(k + 1, int((x + 3 - rect.x()) * f))], default=0
+                                values[k : max(k + 1, int(origin + (x + 3 - rect.x()) * f))],
+                                default=0,
                             )
                             amp = min((h - 6) // 2, round(level * clip.gain * (h - 6) / 2))
                             p.drawLine(x, rect.center().y() - amp, x, rect.center().y() + amp)
                     if data and data.beats:
                         p.setPen(QPen(QColor("#FFE780"), 1, Qt.DashLine))
                         for beat_ms in data.beats:
-                            if beat_ms > clip.length:
+                            if beat_ms < clip.offset:
+                                continue
+                            if beat_ms >= clip.offset + clip.length:
                                 break
-                            bx = self.x(a + beat_ms)
+                            bx = self.x(a + beat_ms - clip.offset)
                             if rect.left() <= bx <= rect.right():
                                 p.drawLine(bx, rect.top() + 2, bx, rect.bottom() - 2)
                 p.setBrush(Qt.NoBrush)
@@ -228,7 +232,7 @@ class Timeline(QWidget):
         hit = self.hit(point)
         if hit:
             rect, lane, i = hit
-            edge = lane in ("words", "video") and rect.right() - point.x() <= 7
+            edge = rect.right() - point.x() <= 7
             self.gesture = [lane, i, point.x(), edge, None]
             self.win.select(lane, i)
         else:
@@ -255,7 +259,7 @@ class Timeline(QWidget):
             hit = self.hit(point)
             self.setCursor(
                 Qt.SizeHorCursor
-                if hit and hit[1] in ("video", "words") and hit[0].right() - point.x() <= 7
+                if hit and hit[0].right() - point.x() <= 7
                 else Qt.OpenHandCursor
                 if hit
                 else Qt.ArrowCursor

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0 — Remix Lab
+
+- Added transcript selections, synced extraction, removal, new openings,
+  teasers, caption gap cuts and a time budget with protected phrases.
+- Added non-destructive source in-points, audio trimming and source-aware
+  speech decoding, waveform display and beat markers.
+- Added up to 12 named versions per project and undoable alternate openings.
+- Added offline batch delivery in Studio and via `shortskit deliver`. Review
+  cuts at matching words, collect time-stamped notes and export clean masters,
+  captions, covers, scene sheets and checksums.
+
 ## 0.3.0 — Built-In Local AI Director & Kinetic Editing
 
 - Added a standalone, zero-dependency, 100% local AI engine (`shortskit.ai`)
