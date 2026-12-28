@@ -73,7 +73,7 @@ shortskit-studio
 python packaging/freeze.py
 ```
 
-The last command targets the native desktop OS. On Apple silicon, run
+The last command targets the native desktop OS. On an Apple silicon or Intel Mac, run
 `bash packaging/macos.sh "$TMPDIR"` to create, mount and copy the DMG.
 Use a fresh destination if Studio already exists there. On x64 Windows,
 compile `packaging/windows.iss` with Inno Setup 6 and install the resulting
@@ -94,10 +94,21 @@ These checks use offscreen Qt widgets, actual media playback, mouse and
 drop events, speech recognition and both export sizes. Also check native
 dialogs, OS prompts and sound manually before distributing signed builds.
 
-CI runs the full test matrix and desktop installer checks on Linux, Windows
-and macOS and uploads verified installer artifacts for review. Future releases
-are tagged and published explicitly after the matrix passes and Python
-distributions are verified in fresh environments.
+CI tests the CLI on Linux, Windows and macOS, then installs and exercises
+Studio on Windows and macOS. Routine pull requests and main builds use
+macOS 15 Intel. For an Apple silicon build, run **Test ShortsKit** manually
+on the same commit with **apple_silicon** selected. The two paths run the
+same tests. Intel CI uses the checksum-pinned FFmpeg 6.1.1 binaries from
+[eugeneware/ffmpeg-static](https://github.com/eugeneware/ffmpeg-static/releases/tag/b6.1.1)
+for the test fixtures only. Apple silicon CI uses Homebrew. No FFmpeg
+executables are bundled in the app. Each DMG is labeled for its native architecture, checked with
+lipo, mounted and tested. An Intel result does not verify an arm64 binary.
+
+Before releasing, verify each installer on its target architecture. If a
+hosted runner cannot be allocated, build and run the same installation
+checks on a Mac of that architecture at the release commit. Record the
+runner issue and the local results. Verify the wheel and source archive
+in fresh environments before tagging and publishing.
 
 ## Example assets
 
