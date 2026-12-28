@@ -64,6 +64,7 @@ class Clip:
     gain: float = 1.0
     motion: str = "none"
     focus: float = 0.5
+    offset: int = 0  # Source in-point in milliseconds, independent of timeline start.
 
     @property
     def end(self):
@@ -175,8 +176,16 @@ class Edit:
                     Path(clip.path).suffix.lower() in (VISUAL if lane == "video" else AUDIO),
                     "Wrong type of media for this track",
                 )
-                _integer(clip.length, "Clip length", MIN if lane == "video" else 1, MAX)
+                _integer(
+                    clip.length,
+                    "Clip length",
+                    (999 + self.settings.fps) // self.settings.fps if lane == "video" else 1,
+                    MAX,
+                )
                 _integer(clip.start, "Clip position", 0, MAX)
+                _integer(clip.offset, "Source offset", 0, MAX)
+                if lane == "video" and Path(clip.path).suffix.lower() in IMAGE:
+                    require(clip.offset == 0, "Still images must have zero source offset")
                 _gain(clip.gain)
                 require(clip.motion in MOTIONS, f"Unknown clip motion: {clip.motion}")
                 require(
@@ -206,11 +215,18 @@ class Edit:
             shots,
             [Path(c.path) for c in self.video],
             None,
-            [Track(Path(c.path), c.start, c.gain, "voice") for c in self.voice]
-            + [Track(Path(c.path), c.start, c.gain, "effect") for c in self.fx],
+            [
+                Track(Path(c.path), c.start, c.gain, "voice", c.offset, c.length)
+                for c in self.voice
+            ]
+            + [
+                Track(Path(c.path), c.start, c.gain, "effect", c.offset, c.length)
+                for c in self.fx
+            ],
             self.duration,
             tuple(c.motion for c in self.video),
             tuple(float(c.focus) for c in self.video),
+            tuple(c.offset for c in self.video),
         )
 
     def template(self):
@@ -223,12 +239,15 @@ class Edit:
         )
         self.style, self.settings = _settings({}, data)
 
-    def save(self, path):
+    def to_data(self, path):
+        """Serialize relative to the project file, without writing to disk."""
         self.check()
         data = asdict(self)
         for key in ("video", "voice", "fx"):
             for c in data[key]:
                 c["path"] = self.assets.index(c["path"])
+                if not c["offset"]:
+                    c.pop("offset")
                 if c["motion"] == "none":
                     c.pop("motion")
                 if abs(c["focus"] - 0.5) < 1e-4:
@@ -247,11 +266,19 @@ class Edit:
 
         data["assets"] = [relative(p) for p in self.assets]
         data["format"] = "shortskit/1"
-        save_json(path, data, self.assets)
+        return data
+
+    def save(self, path):
+        save_json(path, self.to_data(path), self.assets)
 
     @classmethod
     def load(cls, path):
-        d = json.loads(read(path))
+        return cls.from_data(json.loads(read(path)), path)
+
+    @classmethod
+    def from_data(cls, data, path):
+        """Load a serialized edit relative to its containing project file."""
+        d = data
         require(
             isinstance(d, dict) and d.get("format") == "shortskit/1",
             "Unrecognized Studio project",
@@ -290,7 +317,18 @@ def save_json(path, data, assets):
         temp.write_bytes(encoded)
 
 
-def move(edit, lane, index, destination, *, edge=False):
+def trim_audio(clip: Clip, available: int, *, offset=None, length=None):
+    """Trim against actual media bounds, preserving the start on the timeline."""
+    start = clip.offset if offset is None else offset
+    require(available > 0, "Wait for the audio waveform before trimming.")
+    require(0 <= start < available, "Choose a source in-point before the end of the recording.")
+    limit = min(available - start, MAX - clip.start)
+    return replace(
+        clip, offset=start, length=max(1, min(limit, clip.length if length is None else length))
+    )
+
+
+def move(edit, lane, index, destination, *, edge=False, available=0):
     items = getattr(edit, lane)
     clip = items[index]
     if lane == "video":
@@ -316,5 +354,7 @@ def move(edit, lane, index, destination, *, edge=False):
         else:
             start = min(high - length, max(low, destination))
             items[index] = replace(clip, start=start, end=start + length)
+    elif edge:
+        items[index] = trim_audio(clip, available, length=destination - clip.start)
     else:
         items[index] = replace(clip, start=max(0, min(MAX - clip.length, destination)))

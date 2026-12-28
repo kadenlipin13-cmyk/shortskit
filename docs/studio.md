@@ -7,14 +7,14 @@ is needed to edit or export.
 
 ## Installation
 
-Use the **Assets** section of the [Studio release](https://github.com/kadenlipin13-cmyk/shortskit/releases/tag/v0.3.0).
+Use the **Assets** section of the [Studio release](https://github.com/kadenlipin13-cmyk/shortskit/releases/latest).
 Choose the file for your computer. The source archives and Python wheel
 are for developers.
 
 | System | File | Installation |
 | --- | --- | --- |
-| Mac with Apple silicon | ShortsKit-Studio-0.3.0-macOS-arm64.dmg | Open the disk image, drag **ShortsKit Studio** to Applications, eject the disk and start the copy in Applications. |
-| Windows x64 | ShortsKit-Studio-0.3.0-Windows-x64.exe | Run Setup, choose an installation folder, then open **ShortsKit Studio** from Start. |
+| Mac with Apple silicon | ShortsKit-Studio-0.4.0-macOS-arm64.dmg | Open the disk image, drag **ShortsKit Studio** to Applications, eject the disk and start the copy in Applications. |
+| Windows x64 | ShortsKit-Studio-0.4.0-Windows-x64.exe | Run Setup, choose an installation folder, then open **ShortsKit Studio** from Start. |
 
 The Mac app has an ad hoc signature and is unnotarized. The Windows installer
 is unsigned. Your system may show an unknown developer warning or prevent
@@ -85,14 +85,17 @@ FLAC or OGG. The local FFmpeg build must decode the streams.
   to save the edited words separately in any of those formats.
 
 **Edit the tracks.** Drag scenes to reorder them. Drag a word or audio clip
-to change its start. Resize scenes and words from the right edge. Words
+to change its start. Resize a clip or word from its right edge. Words
 stop at their neighbors. For precise values, select a clip and use the
 Clip tab. Select an audio clip in the dropdown to reach one covered by another.
 Zoom with **+** or **−** and return to the full project with **Fit**.
 Use the trash icon to remove a selected clip. Undo and redo are in the top bar.
 
 **Mix and sync.** Drop a sound effect onto Effects or select media and
-press **FX** at the playhead. Voice and effects use full source audio.
+press **FX** at the playhead. Voice and effects start with full source audio.
+Use **Clip → Source in** to start partway into a video or recording. An audio
+clip ends at the source boundary even if you enter a longer duration.
+Movie backgrounds loop. These single-track changes leave other tracks in place.
 Waveforms show relative amplitude. Set each gain from 0 to 400% in Clip.
 To snap an audio start to a cut, select the clip, seek within the desired
 scene on the ruler and click **Align to current scene**. Alignment is a
@@ -134,6 +137,71 @@ status for details if a render fails. Export reads the original media
 and produces H.264 MP4 at 1080 × 1920 or 2160 × 3840, with AAC when audio
 is present. Use a local destination that supports hard links. Keep originals
 available and avoid changing them during editing.
+
+## Remix Lab
+
+Open **Remix Lab** from the top bar or use Command+Shift+R on Mac and
+Ctrl+Shift+R on Windows. Start with timed captions. Review the timings by ear
+first, especially for estimated speech. Each edit uses the selected word
+boundaries and rebuilds the script from the resulting captions. Keep a version
+first if you want to preserve a separate draft script.
+
+![Remix Lab with a protected closing line](studio-remix.png)
+
+### Make a new cut
+
+1. Open **File → Open example**. In Remix Lab enter “Original” and click
+   **Keep cut**. Click **Generate alternate openings**. Horizon has two
+   phrases, so you get one alternate. **Edit copy** loads a version onto the
+   main timeline. The saved copy stays intact.
+2. In the original, click the second colored block to select “Light changes
+   everything.” Set a 3-second target and click **Fit phrases**. The result
+   runs 2.8 seconds, including some space around the words. Use Undo to
+   return to the five-second timeline.
+3. Try **Next** to search the transcript or drag across text. **Seek** goes to
+   the first selected word. **Extract** keeps only the selection. **Remove**
+   closes the gap, **Lead with** moves the selection to the beginning and
+   **Teaser** copies it there. All four tracks follow. Originals stay on disk.
+4. **Cut gaps** shortens internal gaps between captions to your chosen maximum.
+   It removes media, including any uncaptioned speech, effects or music there.
+   Listen before exporting. A short transition may shrink or become a hard cut.
+
+Studio splits on sentence punctuation, longer pauses and word limits.
+The planner favors varied vocabulary, questions and emphasized words.
+The selected phrases are required. The other retained phrases keep their
+order. The target is a maximum, and the fit is approximate. It considers
+up to 300 phrases. This is a timing aid, so check the result for meaning.
+If a cut would exceed a track limit, try a shorter excerpt first.
+
+### Save and compare
+
+**Keep cut** stores up to 12 named versions in the same project, alongside
+your current timeline. **Forget** removes one. Both support Undo and Redo.
+Use **File → Save** to write the whole set to disk. Keep all source files,
+including those used only by versions. The combined file must fit within
+4 MB. Projects from earlier versions open in v0.4.0. Keep a backup if
+you also use an older editor, which may reject trims or discard versions.
+
+Choose **1080p** or **4K** in the main toolbar. In Remix Lab, **Export all**
+renders the current cut first, then every saved version, even if two are
+identical. Each needs a visual. Select a parent directory on a local disk.
+Studio creates a new review folder. Allow room for one MP4 per version, or
+two with **Include caption-free masters**. Cancel stops the batch and removes
+its incomplete output.
+
+Open **index.html** locally in a browser that plays H.264. Click a word to
+seek or type to filter the transcript. Pause during a word and switch cuts.
+The page matches the word and its neighbors and seeks to the same fractional
+position in that word. If there is no unique match it starts at the beginning.
+Uncheck the option to always compare from the beginning. Type a note, click
+**Add note**, then click it later to jump back to that version and time.
+**Save notes (.txt)** before closing or reloading. No feedback is uploaded.
+
+Share the whole folder, including the numbered subfolders. Each contains
+a video, a cover and a sheet of up to 12 scene stills. Captioned cuts include
+SRT, VTT and JSON. The top-level SHA256SUMS lists the generated files.
+The folder contains your export and transcript. Check for private content
+before sharing.
 
 ## Shortcuts
 

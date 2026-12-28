@@ -44,11 +44,12 @@ except ImportError as exc:
 from shortskit import ai, captions
 from shortskit.captions import Cue
 from shortskit.files import read, staged
+from shortskit.media import MOVIE
 from shortskit.project import MOTIONS, project
 from shortskit.render import render
 
-from . import analysis, theme
-from .model import MAX, PRESETS, Clip, Edit, move, require, save_json, timecode
+from . import analysis, remix, theme
+from .model import MAX, PRESETS, Clip, Edit, move, require, save_json, timecode, trim_audio
 from .timeline import Timeline
 from .widgets import Job, Library, Viewer, choose_engine
 
@@ -150,6 +151,7 @@ class Window(QMainWindow):
         self.selection = None
         self.path = None
         self.saved = Edit()
+        self.versions = self.saved_versions = {}
         self.info = {}
         self.thumbs = {}
         self.position = 0
@@ -220,6 +222,7 @@ class Window(QMainWindow):
             ("Save as…", lambda: self.save(True), "Ctrl+Shift+S"),
             ("Import captions…", self.import_captions, ""),
             ("Export captions…", self.export_captions, ""),
+            ("Remix Lab…", self.remix_lab, "Ctrl+Shift+R"),
             ("Media setup…", self.setup, ""),
             ("About Studio", self.about, ""),
         ]:
@@ -236,6 +239,13 @@ class Window(QMainWindow):
         self.forward = self.button("", lambda: self.history(True), "redo", "Redo", "ghost")
         bar.addWidget(self.back)
         bar.addWidget(self.forward)
+        bar.addWidget(
+            self.button(
+                "Remix Lab",
+                self.remix_lab,
+                tip="Edit the transcript, save versions and build a review folder",
+            )
+        )
         bar.addStretch()
         self.title = label("Untitled", "title")
         self.title.setMaximumWidth(240)
@@ -490,10 +500,13 @@ class Window(QMainWindow):
         box.addWidget(self.clip_title)
         self.when = spin(0, 600, " s", True)
         self.length = spin(0.001, 600, " s", True)
+        self.source_in = spin(0, 600, " s", True)
+        self.source_in.setToolTip("Where to begin in the original video or recording")
         self.gain = spin(0, 400, " %")
         for title, ctl in [
             ("Start", self.when),
             ("Duration", self.length),
+            ("Source in", self.source_in),
             ("Gain", self.gain),
         ]:
             row(box, label(title), None, ctl)
@@ -541,7 +554,7 @@ class Window(QMainWindow):
         QMessageBox.information(
             self,
             APP,
-            "ShortsKit Studio 0.3.0\nMIT · Local video editor with built-in offline AI\n\nUses Qt for Python (LGPLv3) and PocketSphinx (BSD). See the bundled notices for licenses. FFmpeg is provided separately.\n\nSpace plays, Delete removes a clip. Drag the right edge to resize a word or scene. Double-click media to append.",
+            "ShortsKit Studio 0.4.0\nMIT · Local video editor with built-in offline AI\n\nUses Qt for Python (LGPLv3) and PocketSphinx (BSD). See the bundled notices for licenses. FFmpeg is provided separately.\n\nSpace plays, Delete removes a clip. Drag the right edge to resize a word or scene. Double-click media to append.",
         )
 
     def setup(self):
@@ -660,7 +673,34 @@ class Window(QMainWindow):
         if self.edit.assets:
             self.library.setCurrentRow(max(0, min(current, len(self.edit.assets) - 1)))
 
-    def reset(self, edit, path=None):
+    def remix_lab(self):
+        from .lab import RemixLab
+
+        self.pause()
+        dialog = RemixLab(self)
+        dialog.exec()
+        dialog.deleteLater()
+
+    def set_versions(self, versions):
+        if versions == self.versions:
+            return
+        self.undo_stack.append((self.edit, self.versions))
+        self.undo_stack = self.undo_stack[-80:]
+        self.redo_stack.clear()
+        self.writing = False
+        self.versions = versions
+        self.header()
+
+    def use_cut(self, edit):
+        edit.check()
+        self.position = 0
+        self.commit(edit, False)
+        if self.engine:
+            self.analyze(self.edit.assets)
+        self.seek(0)
+
+    def reset(self, edit, path=None, versions=None):
+        self.versions = self.saved_versions = versions or {}
         self.pause()
         self.edit = edit
         self.path = path
@@ -678,9 +718,12 @@ class Window(QMainWindow):
 
     def commit(self, fn, selection=None, *, draft=False):
         original = self.edit
-        candidate = replace(original) if draft else deepcopy(original)
         try:
-            fn(candidate)
+            if isinstance(fn, Edit):
+                candidate = fn
+            else:
+                candidate = replace(original) if draft else deepcopy(original)
+                fn(candidate)
             if draft:
                 require(len(candidate.script) <= 100000, "Script limit is 100,000 characters")
             else:
@@ -694,7 +737,7 @@ class Window(QMainWindow):
                 self.refresh_controls()
             return
         if not draft or not getattr(self, "writing", False):
-            self.undo_stack.append(original)
+            self.undo_stack.append((original, self.versions))
             self.undo_stack = self.undo_stack[-80:]
         self.writing = draft
         self.redo_stack.clear()
@@ -725,8 +768,13 @@ class Window(QMainWindow):
         )
         if not src:
             return
-        dest.append(self.edit)
-        self.edit = src.pop()
+        dest.append((self.edit, self.versions))
+        old = self.edit
+        self.edit, self.versions = src.pop()
+        if old is self.edit:
+            self.header()
+            self.message(f"{len(self.versions)} saved versions")
+            return
         self.writing = False
         self.selection = None
         self.refresh_library()
@@ -743,7 +791,9 @@ class Window(QMainWindow):
                 else "Untitled"
             )
         )
-        title += "  •" if self.saved != self.edit else ""
+        title += (
+            "  •" if self.saved != self.edit or self.saved_versions != self.versions else ""
+        )
         self.title.setText(title)
         self.setWindowTitle(title + "  —  " + APP)
         self.back.setEnabled(bool(self.undo_stack))
@@ -814,7 +864,13 @@ class Window(QMainWindow):
         audio = lane in ("voice", "fx")
         video = lane == "video"
         self.when.setEnabled(audio or lane == "words")
-        self.length.setEnabled(video or lane == "words")
+        self.length.setEnabled(bool(lane))
+        self.source_in.setEnabled(
+            audio or (video and Path(self.edit.video[i].path).suffix.lower() in MOVIE)
+        )
+        self.source_in.setValue(
+            getattr(getattr(self.edit, lane)[i], "offset", 0) / 1000 if lane else 0
+        )
         self.gain.setEnabled(audio)
         self.motion_ctl.setEnabled(video)
         self.focus_ctl.setEnabled(video)
@@ -1087,7 +1143,15 @@ class Window(QMainWindow):
                 and list(edit.intervals(lane))[i][1] == start + length
             ):
                 return
-            if field == self.gain:
+            if field == self.source_in:
+                offset = round(self.source_in.value() * 1000)
+                if lane == "video":
+                    items[i] = replace(items[i], offset=offset)
+                elif lane in ("voice", "fx"):
+                    items[i] = trim_audio(
+                        items[i], self.audio_duration(items[i]), offset=offset
+                    )
+            elif field == self.gain:
                 items[i] = replace(items[i], gain=self.gain.value() / 100)
             elif field == self.motion_ctl and lane == "video":
                 items[i] = replace(
@@ -1096,7 +1160,14 @@ class Window(QMainWindow):
             elif field == self.focus_ctl and lane == "video":
                 items[i] = replace(items[i], focus=self.focus_ctl.value() / 100)
             elif field == self.length:
-                move(edit, lane, i, start + length, edge=True)
+                move(
+                    edit,
+                    lane,
+                    i,
+                    start + length,
+                    edge=True,
+                    available=self.audio_duration(items[i]),
+                )
             else:
                 move(edit, lane, i, start)
 
@@ -1149,7 +1220,11 @@ class Window(QMainWindow):
         for clip in self.edit.voice + self.edit.fx:
             data = self.info.get(clip.path)
             if data and data.beats:
-                beats.extend(clip.start + b for b in data.beats if b <= clip.length)
+                beats.extend(
+                    clip.start + b - clip.offset
+                    for b in data.beats
+                    if clip.offset <= b < clip.offset + clip.length
+                )
         return sorted(set(beats))
 
     def auto_direct(self):
@@ -1219,9 +1294,15 @@ class Window(QMainWindow):
 
         self.commit(change)
 
+    def audio_duration(self, clip):
+        info = self.info.get(getattr(clip, "path", None))
+        return info.sound_ms if info else 0
+
     def shift(self, lane, i, dest, edge):
         self.commit(
-            lambda e: move(e, lane, i, dest, edge=edge),
+            lambda e: move(
+                e, lane, i, dest, edge=edge, available=self.audio_duration(getattr(e, lane)[i])
+            ),
             (lane, dest if lane == "video" and not edge else i),
         )
 
@@ -1349,7 +1430,9 @@ class Window(QMainWindow):
         self.import_paths([path], lane, at)
 
     def confirm(self):
-        if self.saved == self.edit or not self.interactive:
+        if (
+            self.saved == self.edit and self.saved_versions == self.versions
+        ) or not self.interactive:
             return True
         result = QMessageBox.question(
             self,
@@ -1371,7 +1454,8 @@ class Window(QMainWindow):
         if self.confirm():
             path = QFileDialog.getOpenFileName(self, "Open project", "", FILTER)[0]
             if path:
-                self.reset(Edit.load(Path(path)), Path(path))
+                edit, versions = remix.load_project(Path(path))
+                self.reset(edit, Path(path), versions)
 
     def choose_output(self, title, default, filters, suffix):
         name = QFileDialog.getSaveFileName(self, title, default, filters)[0]
@@ -1399,7 +1483,8 @@ class Window(QMainWindow):
         )
         if not path:
             return False
-        self.edit.save(path)
+        remix.save_project(self.edit, self.versions, path)
+        self.saved_versions = self.versions
         self.path = path
         self.saved = deepcopy(self.edit)
         self.writing = False
@@ -1407,7 +1492,7 @@ class Window(QMainWindow):
         self.message("Project saved")
         return True
 
-    def busy(self, title, fn, success):
+    def busy(self, title, fn, success, *, cleanup=None):
         require(not self.locked, "A task is already running.")
         self.locked = True
         self.pause()
@@ -1417,6 +1502,8 @@ class Window(QMainWindow):
 
         def done(result, error):
             self.locked = False
+            if cleanup:
+                cleanup()
             self.centralWidget().setEnabled(True)
             self.header()
             self.export_btn.setEnabled(bool(self.edit.video and self.engine))
@@ -1442,6 +1529,15 @@ class Window(QMainWindow):
             self.export_to(target)
 
     def export_to(self, target):
+        require(
+            not target.exists()
+            or not any(
+                target.samefile(path)
+                for version in self.versions.values()
+                for path in version.assets
+            ),
+            "Choose another file. A saved version uses this source.",
+        )
         p = self.edit.compile()
         width = 2160 if self.resolution.currentIndex() else 1080
         overwrite = target.exists()

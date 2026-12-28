@@ -4,6 +4,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      apple_silicon:
+        description: Run the Mac suites and installer on Apple silicon instead of Intel
+        type: boolean
+        default: true
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -24,9 +29,10 @@ jobs:
       matrix:
         os: [ubuntu-24.04, windows-latest]
         python: ['3.11', '3.14']
-        # Share one Apple silicon allocation and FFmpeg install between both suites.
+        # Both Mac architectures exercise the full suites and an installed native app.
+        # Keep routine PR builds on Intel during the arm64 capacity shortage.
         include:
-          - os: macos-latest
+          - os: ${{ github.event_name == 'workflow_dispatch' && inputs.apple_silicon && 'macos-15' || 'macos-15-intel' }}
             python: '3.11'
             extra: ' + 3.14'
     steps:
@@ -44,8 +50,27 @@ jobs:
       - name: Install FFmpeg on Windows
         if: runner.os == 'Windows'
         run: choco install ffmpeg --yes --no-progress
-      - name: Install FFmpeg with libass on macOS
-        if: runner.os == 'macOS'
+      - name: Install checksum-pinned Intel FFmpeg and ffprobe for testing
+        if: runner.os == 'macOS' && runner.arch == 'X64'
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/media-tools"
+          mkdir -p "$dest"
+          cd "$dest"
+          url=https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1
+          for tool in ffmpeg ffprobe; do
+            curl --fail --location --retry 3 --max-time 120 -o "$tool.gz" "$url/$tool-darwin-x64.gz"
+          done
+          shasum -a 256 -c - <<'SUMS'
+          929b375c1182d956c51f7ac25e0b2b0411fb01f6f407aa15c9758efeb4242106  ffmpeg.gz
+          d4da574d6e2e197bd259b47d69cf262df9e312af24ad960444f6d806d3d4c186  ffprobe.gz
+          SUMS
+          gzip -d ffmpeg.gz ffprobe.gz
+          chmod 755 ffmpeg ffprobe
+          echo "$dest" >> "$GITHUB_PATH"
+      - name: Install FFmpeg with libass on Apple silicon
+        if: runner.os == 'macOS' && runner.arch == 'ARM64'
         run: |
           HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install ffmpeg-full
           echo "$(brew --prefix ffmpeg-full)/bin" >> "$GITHUB_PATH"
@@ -79,7 +104,7 @@ jobs:
           & $iscc /Qp packaging\windows.iss
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $app = "$env:RUNNER_TEMP\Studio Installed"
-          $installer = Resolve-Path artifacts\ShortsKit-Studio-0.3.0-Windows-x64.exe
+          $installer = Resolve-Path artifacts\ShortsKit-Studio-0.4.0-Windows-x64.exe
           $job = Start-Process -FilePath $installer.Path -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$app`"" -Wait -PassThru
           if ($job.ExitCode) { exit $job.ExitCode }
           python packaging/verify.py "$app\ShortsKit Studio.exe"

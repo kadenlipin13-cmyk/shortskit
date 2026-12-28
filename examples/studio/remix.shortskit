@@ -1,0 +1,233 @@
+{
+  "assets": [
+    "../quickstart/midnight.png",
+    "sunrise.mp4"
+  ],
+  "video": [
+    {
+      "path": 0,
+      "length": 100,
+      "start": 0,
+      "gain": 1.0
+    },
+    {
+      "path": 1,
+      "length": 2700,
+      "start": 0,
+      "gain": 1.0
+    }
+  ],
+  "words": [
+    {
+      "start": 100,
+      "end": 750,
+      "text": "Light"
+    },
+    {
+      "start": 750,
+      "end": 1420,
+      "text": "changes"
+    },
+    {
+      "start": 1420,
+      "end": 2650,
+      "text": "everything."
+    }
+  ],
+  "voice": [],
+  "fx": [],
+  "style": {
+    "font": "Arial",
+    "size": 146,
+    "color": "#E1FF75",
+    "outline_color": "#101322",
+    "accent_color": "#FFE780",
+    "outline": 4,
+    "position": "lower",
+    "animation": "pop",
+    "caption_mode": "single"
+  },
+  "settings": {
+    "fps": 30,
+    "crf": 18,
+    "transition": "dip",
+    "fade_ms": 50,
+    "motion": "none",
+    "ducking": false,
+    "voice_polish": false
+  },
+  "script": "Light changes everything.",
+  "wpm": 150,
+  "limit": 8,
+  "format": "shortskit/1",
+  "versions": [
+    {
+      "name": "Original",
+      "edit": {
+        "assets": [
+          "../quickstart/midnight.png",
+          "sunrise.mp4"
+        ],
+        "video": [
+          {
+            "path": 0,
+            "length": 2300,
+            "start": 0,
+            "gain": 1.0
+          },
+          {
+            "path": 1,
+            "length": 2700,
+            "start": 0,
+            "gain": 1.0
+          }
+        ],
+        "words": [
+          {
+            "start": 100,
+            "end": 700,
+            "text": "Watch"
+          },
+          {
+            "start": 700,
+            "end": 1050,
+            "text": "the"
+          },
+          {
+            "start": 1050,
+            "end": 2100,
+            "text": "horizon."
+          },
+          {
+            "start": 2300,
+            "end": 2950,
+            "text": "Light"
+          },
+          {
+            "start": 2950,
+            "end": 3620,
+            "text": "changes"
+          },
+          {
+            "start": 3620,
+            "end": 4850,
+            "text": "everything."
+          }
+        ],
+        "voice": [],
+        "fx": [],
+        "style": {
+          "font": "Arial",
+          "size": 146,
+          "color": "#E1FF75",
+          "outline_color": "#101322",
+          "accent_color": "#FFE780",
+          "outline": 4,
+          "position": "lower",
+          "animation": "pop",
+          "caption_mode": "single"
+        },
+        "settings": {
+          "fps": 30,
+          "crf": 18,
+          "transition": "dip",
+          "fade_ms": 140,
+          "motion": "none",
+          "ducking": false,
+          "voice_polish": false
+        },
+        "script": "Watch the horizon. Light changes everything.",
+        "wpm": 150,
+        "limit": 8,
+        "format": "shortskit/1"
+      }
+    },
+    {
+      "name": "Hook 01",
+      "edit": {
+        "assets": [
+          "../quickstart/midnight.png",
+          "sunrise.mp4"
+        ],
+        "video": [
+          {
+            "path": 0,
+            "length": 100,
+            "start": 0,
+            "gain": 1.0
+          },
+          {
+            "path": 1,
+            "length": 2700,
+            "start": 0,
+            "gain": 1.0
+          },
+          {
+            "path": 0,
+            "length": 2200,
+            "start": 0,
+            "gain": 1.0
+          }
+        ],
+        "words": [
+          {
+            "start": 100,
+            "end": 750,
+            "text": "Light"
+          },
+          {
+            "start": 750,
+            "end": 1420,
+            "text": "changes"
+          },
+          {
+            "start": 1420,
+            "end": 2650,
+            "text": "everything."
+          },
+          {
+            "start": 2900,
+            "end": 3500,
+            "text": "Watch"
+          },
+          {
+            "start": 3500,
+            "end": 3850,
+            "text": "the"
+          },
+          {
+            "start": 3850,
+            "end": 4900,
+            "text": "horizon."
+          }
+        ],
+        "voice": [],
+        "fx": [],
+        "style": {
+          "font": "Arial",
+          "size": 146,
+          "color": "#E1FF75",
+          "outline_color": "#101322",
+          "accent_color": "#FFE780",
+          "outline": 4,
+          "position": "lower",
+          "animation": "pop",
+          "caption_mode": "single"
+        },
+        "settings": {
+          "fps": 30,
+          "crf": 18,
+          "transition": "dip",
+          "fade_ms": 50,
+          "motion": "none",
+          "ducking": false,
+          "voice_polish": false
+        },
+        "script": "Light changes everything. Watch the horizon.",
+        "wpm": 150,
+        "limit": 8,
+        "format": "shortskit/1"
+      }
+    }
+  ]
+}

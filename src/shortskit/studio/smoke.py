@@ -17,6 +17,8 @@ from .model import Edit, require
 
 def verify(app, folder: Path):
     from .app import Window
+    from .lab import RemixLab, start_delivery
+    from .remix import load_project
 
     # Only accept a fresh test folder with a pre-provisioned public test utterance.
     raw = (folder / "speech.raw").read_bytes()
@@ -122,6 +124,14 @@ def verify(app, folder: Path):
         require(len(window.edit.fx) == 1, "FX missing")
         window.audio_select.activated.emit(1)
         require(window.selection == ("fx", 0), "Audio selector failed")
+        window.source_in.setValue(0.1)
+        window.source_in.editingFinished.emit()
+        window.length.setValue(0.7)
+        window.length.editingFinished.emit()
+        require(
+            window.edit.fx[0].offset == 100 and window.edit.fx[0].length == 700,
+            "Audio trim failed",
+        )
         window.gain.setValue(25)
         window.gain.editingFinished.emit()
         require(window.edit.fx[0].gain == 0.25, "Audio level edit failed")
@@ -176,9 +186,62 @@ def verify(app, folder: Path):
         require(window.viewer.safe_zone == "shorts", "Safe-zone toggle failed")
         window.back.click()
         require(all(not w.emphasis for w in window.edit.words), "Undo after Auto-Direct failed")
+        if not window.dark:
+            window.toggle()
+        lab = RemixLab(window)
+        lab.show()
+        app.processEvents()
+        lab.name.setText("Original")
+        lab.save_btn.click()
+        lab.generate.click()
+        require(len(window.versions) == 2, "Alternate opening failed")
+        lab.search.setText("Light")
+        lab.find()
+        require(lab.span == (2300, 2950), "Transcript match failed")
+        QTest.mouseClick(
+            lab.strip, Qt.LeftButton, pos=lab.strip.rect().center() + QPointF(35, 0).toPoint()
+        )
+        require(lab.span == (2300, 4850), "Phrase selection failed")
+        lab.target.setValue(3)
+        app.processEvents()
+        lab.grab().save(str(folder / "studio-remix.png"))
+        lab.fit_button.click()
+        require(
+            window.edit.duration == 2800 and window.edit.words[0].text == "Light",
+            "Protected phrase failed",
+        )
+        window.back.click()
+        require(window.edit.duration == 5000, "Undo budget failed")
+        window.forward.click()
+        window.path = folder / "Remix.shortskit"
+        window.save()
+        working, versions = load_project(window.path)
+        window.reset(working, window.path, versions)
+        lab = RemixLab(window)
+        lab.versions.setCurrentText("Hook 01")
+        lab.open_btn.click()
+        require(
+            window.edit.duration == 5000 and window.edit.words[0].text == "Light",
+            "Restore alternate failed",
+        )
+        window.back.click()
+        require(window.edit.duration == 2800, "Undo restore failed")
+        lab = RemixLab(window)
+        lab.select_range(2300, 2450)
+        lab.actions[0].click()
+        require(len(window.edit.words) == 1, "Extract failed")
+        window.resolution.setCurrentIndex(0)
+        window.set_versions({})
+        start_delivery(window, folder / "Review", True)
+        wait(lambda: not window.locked, "offline review", 180)
+        require((folder / "Review" / "index.html").is_file(), "No review page")
+        require(
+            probe(folder / "Review" / "01" / "clean.mp4", "video")["height"] == 1920,
+            "Wrong clean export size",
+        )
         window.close()
         (folder / "passed.txt").write_text(
-            "Studio installation, playback, timeline, transcription, save, 1080p and 4K passed.\n"
+            "Studio installation, playback, timeline, transcription, Remix Lab, version save, review folder, 1080p and 4K passed.\n"
         )
         return 0
     except Exception:

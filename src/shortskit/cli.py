@@ -44,6 +44,15 @@ def parser() -> argparse.ArgumentParser:
                 action="store_true",
                 help="divide phrase durations evenly among words",
             )
+    delivery = sub.add_parser(
+        "deliver", help="export a Studio project and its versions as an offline review folder"
+    )
+    delivery.add_argument("input", type=Path, help="Studio .shortskit file")
+    delivery.add_argument("-o", "--output", type=Path, required=True, help="new directory")
+    delivery.add_argument("--width", type=int, choices=[1080, 2160], default=1080)
+    delivery.add_argument(
+        "--clean", action="store_true", help="also render caption-free masters"
+    )
     ai_cmd = sub.add_parser("ai", help="run built-in local AI analysis and auto-direction")
     ai_sub = ai_cmd.add_subparsers(dest="ai_action", required=True)
     analyze = ai_sub.add_parser("analyze", help="score pacing, hook, safe zone and loop seam")
@@ -243,6 +252,20 @@ def _handle_ai(args) -> int:
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     try:
+        if args.action == "deliver":
+            from .studio.delivery import deliver
+            from .studio.remix import CURRENT, load_project
+
+            edit, versions = load_project(args.input)
+            deliver(
+                [(CURRENT, edit), *versions.items()],
+                args.output,
+                width=args.width,
+                clean=args.clean,
+                progress=print,
+            )
+            print(f"Open {args.output / 'index.html'}")
+            return 0
         if args.action == "doctor":
             print(media.doctor())
             return 0

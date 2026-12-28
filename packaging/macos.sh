@@ -2,8 +2,13 @@
 # Package, mount read-only, then copy the installed app out of the disk image.
 set -euo pipefail
 app="ShortsKit Studio.app"
-dmg="artifacts/ShortsKit-Studio-0.3.0-macOS-arm64.dmg"
-[[ "$(uname -m)" == arm64 ]]
+arch="$(uname -m)"
+case "$arch" in
+  arm64|x86_64) ;;
+  *) echo "Unsupported Mac architecture: $arch" >&2; exit 1 ;;
+esac
+dmg="artifacts/ShortsKit-Studio-0.4.0-macOS-$arch.dmg"
+/usr/bin/lipo "dist/$app/Contents/MacOS/ShortsKit Studio" -verify_arch "$arch"
 mkdir -p artifacts
 stage="$(mktemp -d)"
 mkdir "$stage/image" "$stage/mount"

@@ -73,7 +73,7 @@ shortskit-studio
 python packaging/freeze.py
 ```
 
-The last command targets the native desktop OS. On Apple silicon, run
+The last command targets the native desktop OS. On an Apple silicon or Intel Mac, run
 `bash packaging/macos.sh "$TMPDIR"` to create, mount and copy the DMG.
 Use a fresh destination if Studio already exists there. On x64 Windows,
 compile `packaging/windows.iss` with Inno Setup 6 and install the resulting
@@ -94,10 +94,21 @@ These checks use offscreen Qt widgets, actual media playback, mouse and
 drop events, speech recognition and both export sizes. Also check native
 dialogs, OS prompts and sound manually before distributing signed builds.
 
-CI runs the full test matrix and desktop installer checks on Linux, Windows
-and macOS and uploads verified installer artifacts for review. Future releases
-are tagged and published explicitly after the matrix passes and Python
-distributions are verified in fresh environments.
+CI tests the CLI on Linux, Windows and macOS, then installs and exercises
+Studio on Windows and macOS. Routine pull requests and main builds use
+macOS 15 Intel. For an Apple silicon build, run **Test ShortsKit** manually
+on the same commit with **apple_silicon** selected. The two paths run the
+same tests. Intel CI uses the checksum-pinned FFmpeg 6.1.1 binaries from
+[eugeneware/ffmpeg-static](https://github.com/eugeneware/ffmpeg-static/releases/tag/b6.1.1)
+for the test fixtures only. Apple silicon CI uses Homebrew. No FFmpeg
+executables are bundled in the app. Each DMG is labeled for its native architecture, checked with
+lipo, mounted and tested. An Intel result does not verify an arm64 binary.
+
+Before releasing, verify each installer on its target architecture. If a
+hosted runner cannot be allocated, build and run the same installation
+checks on a Mac of that architecture at the release commit. Record the
+runner issue and the local results. Verify the wheel and source archive
+in fresh environments before tagging and publishing.
 
 ## Example assets
 
@@ -108,3 +119,23 @@ the repository MIT license, along with the example captions and the frame
 strip extracted from the rendered video. Desktop builds include Qt playback libraries. The render executables and fonts are external.
 The source distribution includes examples. The wheel contains the CLI and
 library, so keep a checkout for examples.
+
+## Remix Lab internals
+
+- `studio.cuts.splice` accepts ordered, half-open millisecond intervals.
+  Consecutive ranges coalesce. Video cuts retain source offsets on looping
+  movie backgrounds. The audio graph trims after resampling at 48 kHz.
+  Sub-frame caption fragments drop out. Sub-frame scene edges merge into
+  neighboring scenes. Each retained range needs at least one video frame.
+- `studio.remix.fit` ranks phrases with a bounded knapsack search. It reserves
+  locked phrases first and tracks exact cost within 50 ms buckets. New edits
+  are validated against the same constraints as manual cuts.
+- `load_project` and `save_project` in that module preserve the active Edit
+  and the version map. Use these when round-tripping a complete project.
+  `Edit.load` reads only the active cut. Studio treats snapshots as immutable
+  and replaces the map on each change.
+- `studio.delivery.deliver` accepts named edits, a new output directory,
+  a progress callback and a threading.Event for cancellation. The generated
+  HTML uses escaped JSON and DOM text nodes. To exercise the browser, export
+  the remix example, pause on “changes” in cut 1 around 0.8 s, add a note,
+  and switch to cut 2. Check for “changes” near 3 s. Click the note to return.
