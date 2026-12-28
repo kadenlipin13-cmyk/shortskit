@@ -8,7 +8,7 @@ case "$arch" in
   *) echo "Unsupported Mac architecture: $arch" >&2; exit 1 ;;
 esac
 dmg="artifacts/ShortsKit-Studio-0.4.0-macOS-$arch.dmg"
-lipo -verify_arch "$arch" "dist/$app/Contents/MacOS/ShortsKit Studio"
+/usr/bin/lipo "dist/$app/Contents/MacOS/ShortsKit Studio" -verify_arch "$arch"
 mkdir -p artifacts
 stage="$(mktemp -d)"
 mkdir "$stage/image" "$stage/mount"
