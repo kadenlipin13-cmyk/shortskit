@@ -89,7 +89,15 @@ jobs:
         run: |
           python -m pip install ".[studio]" pyinstaller==6.22.3
           python -m pip check
-          python packaging/freeze.py
+      - name: Exercise Studio controls with Qt
+        if: runner.os != 'Linux' && matrix.python == '3.11'
+        env:
+          QT_QPA_PLATFORM: offscreen
+          PYTHONPATH: src
+        run: python -m pytest tests/test_coach.py tests/test_navigation.py tests/test_transcript.py tests/test_trimming.py
+      - name: Freeze Studio
+        if: runner.os != 'Linux' && matrix.python == '3.11'
+        run: python packaging/freeze.py
       - name: Build, mount and exercise macOS installer
         if: runner.os == 'macOS' && matrix.python == '3.11'
         run: |
@@ -104,7 +112,7 @@ jobs:
           & $iscc /Qp packaging\windows.iss
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $app = "$env:RUNNER_TEMP\Studio Installed"
-          $installer = Resolve-Path artifacts\ShortsKit-Studio-0.5.0-Windows-x64.exe
+          $installer = Resolve-Path artifacts\ShortsKit-Studio-0.6.0-Windows-x64.exe
           $job = Start-Process -FilePath $installer.Path -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$app`"" -Wait -PassThru
           if ($job.ExitCode) { exit $job.ExitCode }
           python packaging/verify.py "$app\ShortsKit Studio.exe"

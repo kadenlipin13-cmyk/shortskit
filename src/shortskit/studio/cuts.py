@@ -79,7 +79,9 @@ def splice(edit: Edit, spans: list[tuple[int, int]]) -> Edit:
         return deepcopy(edit)
     require(sum(b - a for a, b in ranges) <= MAX, "Keep at most ten minutes")
 
-    result = replace(edit, assets=edit.assets.copy(), video=[], voice=[], fx=[], words=[])
+    result = replace(
+        edit, assets=edit.assets.copy(), video=[], voice=[], fx=[], words=[], markers=[]
+    )
     frame = (999 + edit.settings.fps) // edit.settings.fps
     scenes = list(zip(edit.intervals("video"), edit.video, strict=True))
     ends = [word.end for word in edit.words]
@@ -112,6 +114,10 @@ def splice(edit: Edit, spans: list[tuple[int, int]]) -> Edit:
                 result.words.append(
                     replace(word, start=cursor + left - a, end=cursor + right - a)
                 )
+        result.markers.extend(
+            replace(m, ms=cursor + m.ms - a) for m in edit.markers if a <= m.ms < b
+        )
+        require(len(result.markers) <= 500, "Keep at most 500 markers after cutting")
         cursor += b - a
 
     if edit.words:

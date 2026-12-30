@@ -31,13 +31,16 @@ class Job(QRunnable):
 
 
 class Library(QListWidget):
+    def selected_paths(self):
+        return [item.data(Qt.UserRole) for item in sorted(self.selectedItems(), key=self.row)]
+
     def startDrag(self, actions):
         item = self.currentItem()
         if not item:
             return
         drag = QDrag(self)
         data = QMimeData()
-        data.setUrls([QUrl.fromLocalFile(item.data(Qt.UserRole))])
+        data.setUrls([QUrl.fromLocalFile(p) for p in self.selected_paths()])
         drag.setMimeData(data)
         drag.setPixmap(item.icon().pixmap(54, 54))
         drag.exec(Qt.CopyAction)

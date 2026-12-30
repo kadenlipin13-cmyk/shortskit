@@ -162,3 +162,23 @@ to inspect millisecond ranges. Add `--query sunrise` to filter, `--audio`
 for projects with recorded tracks, or `--picks new.shortskit` to save the
 current edit and new versions without overwriting an existing project.
 The CLI does not read Studio's private rating history.
+
+## Studio editing modules
+
+The timeline uses integer milliseconds. Selection actions in `trimming.py`
+edit one lane. `navigation.range_edit` delegates synchronized operations to
+`cuts.splice`. Each cut stores optional markers as an increasing list of
+`{"ms": 1000, "label": "Intro"}` objects. A retained half-open interval
+moves all its markers by the same offset, even when repeated.
+
+`transcript.preview` returns a checked revision containing the candidate
+and the before-to-after row mapping. `coach.analyze` turns the original
+timed words into a report. The UI keeps these results separate from the
+current cut until the user commits or creates a version.
+
+Install both extras with `python -m pip install -e ".[dev,studio]"` on
+Python 3.11 to run the optional Qt tests against repository examples. The
+desktop installer jobs also drive the frozen application using the pinned
+PocketSphinx utterance. The full editor test exercises the command search,
+markers, range playback, scene split, transcript preview, coaching, audio
+analysis and MP4 render pipeline.

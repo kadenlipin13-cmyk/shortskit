@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "shortskit"
-version = "0.5.0"
+version = "0.6.0"
 description = "Time word captions, cut scenes and mix audio for vertical videos with FFmpeg"
 readme = "README.md"
 license = "MIT"
@@ -44,6 +44,7 @@ select = ["E4","E7","E9","F","I","B","UP","SIM","C4"]
 [tool.coverage.run]
 # Native application behavior runs separately in both installer tests.
 omit = [
+    "*/shortskit/studio/*_ui.py",
     "*/shortskit/studio/director.py", "*/shortskit/studio/app.py", "*/shortskit/studio/lab.py", "*/shortskit/studio/smoke.py",
     "*/shortskit/studio/theme.py", "*/shortskit/studio/timeline.py",
     "*/shortskit/studio/widgets.py", "*/shortskit/studio/analysis.py",
