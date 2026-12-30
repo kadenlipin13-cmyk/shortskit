@@ -55,6 +55,20 @@ def parser() -> argparse.ArgumentParser:
     )
     ai_cmd = sub.add_parser("ai", help="run built-in local AI analysis and auto-direction")
     ai_sub = ai_cmd.add_subparsers(dest="ai_action", required=True)
+    scout = ai_sub.add_parser("scout", help="find highlights and chapters in a Studio project")
+    scout.add_argument("input", type=Path, help="Studio .shortskit file")
+    scout.add_argument(
+        "--seconds", type=int, default=30, help="maximum seconds per excerpt (1–600)"
+    )
+    scout.add_argument("--query", default="", help="require all topic words")
+    scout.add_argument("--limit", type=int, default=5, help="maximum highlights (1–12)")
+    scout.add_argument("--audio", action="store_true", help="also scan narration and effects")
+    scout.add_argument(
+        "--json", action="store_true", help="print the full report with millisecond boundaries"
+    )
+    scout.add_argument(
+        "--picks", type=Path, help="save highlights as versions in a new .shortskit file"
+    )
     analyze = ai_sub.add_parser("analyze", help="score pacing, hook, safe zone and loop seam")
     analyze.add_argument("input", type=Path, help="TOML project file")
     analyze.add_argument("--json", action="store_true", help="print JSON report")
@@ -139,6 +153,8 @@ def _format_directed_toml(
         f"transition = {_toml_str(p.video.transition)}",
         f"fade_ms = {p.video.fade_ms}",
         f"motion = {_toml_str(p.video.motion)}",
+        f"look = {_toml_str(p.video.look)}",
+        f"progress = {'true' if p.video.progress else 'false'}",
         f"ducking = {'true' if ducking else 'false'}",
         f"voice_polish = {'true' if voice_polish else 'false'}",
     ]
@@ -154,6 +170,33 @@ def _format_directed_toml(
 
 
 def _handle_ai(args) -> int:
+    if args.ai_action == "scout":
+        from .studio import broll, editorial, remix, sound, story
+
+        edit, versions = remix.load_project(args.input)
+        report = story.analyze(
+            edit, target_ms=args.seconds * 1000, query=args.query, limit=args.limit
+        )
+        report["cleanup"] = editorial.review(edit)
+        report["checks"] = editorial.critique(edit)
+        report["cutaways"] = broll.suggestions(edit)
+        if args.audio:
+            report["audio"] = sound.analyze(edit)
+        if args.picks:
+            if args.picks.suffix.lower() != ".shortskit":
+                raise ShortsError("Use a new .shortskit file for picks.")
+            versions = editorial.save_picks(edit, versions, report["moments"])
+            remix.save_project(edit, versions, args.picks, force=False)
+            print(f"Wrote {args.picks}", file=sys.stderr)
+        if args.json:
+            print(json.dumps(report, indent=2))
+        else:
+            print(editorial.brief(edit, report))
+            if args.audio:
+                print(f"Audio warnings: {report['audio']['issue_count']}")
+                for issue in report["audio"]["issues"]:
+                    print(f"{issue['start'] / 1000:.2f}s  {issue['title']} · {issue['detail']}")
+        return 0
     if args.ai_action == "beats":
         raw = media.decode_pcm(args.input, rate=16000)
         detected = ai.detect_beats(raw, 16000)

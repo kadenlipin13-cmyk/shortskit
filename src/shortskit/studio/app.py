@@ -45,7 +45,7 @@ from shortskit import ai, captions
 from shortskit.captions import Cue
 from shortskit.files import read, staged
 from shortskit.media import MOVIE
-from shortskit.project import MOTIONS, project
+from shortskit.project import ANIMATIONS, CAPTION_MODES, LOOKS, MOTIONS, project
 from shortskit.render import render
 
 from . import analysis, remix, theme
@@ -175,7 +175,7 @@ class Window(QMainWindow):
         self.timer.timeout.connect(self.preview)
         self.setAcceptDrops(True)
         self.resize(1340, 880)
-        self.setMinimumSize(1000, 690)
+        self.setMinimumSize(1024, 690)
         self.setWindowIcon(QIcon(theme.mark()))
         self.build()
         self.apply_theme()
@@ -218,15 +218,20 @@ class Window(QMainWindow):
             ("New project", self.new, "Ctrl+N"),
             ("Open project…", self.open, "Ctrl+O"),
             ("Open example", self.demo, ""),
+            ("Open Director example", self.director_demo, ""),
             ("Save", self.save, "Ctrl+S"),
             ("Save as…", lambda: self.save(True), "Ctrl+Shift+S"),
             ("Import captions…", self.import_captions, ""),
             ("Export captions…", self.export_captions, ""),
+            ("AI Director…", self.director, "Ctrl+Shift+D"),
             ("Remix Lab…", self.remix_lab, "Ctrl+Shift+R"),
             ("Media setup…", self.setup, ""),
             ("About Studio", self.about, ""),
         ]:
-            if fn == self.demo and not (examples() / "studio/project.toml").exists():
+            if (
+                fn in (self.demo, self.director_demo)
+                and not (examples() / "studio/project.toml").exists()
+            ):
                 continue
             action = menu.addAction(title)
             if shortcut:
@@ -241,6 +246,15 @@ class Window(QMainWindow):
         bar.addWidget(self.forward)
         bar.addWidget(
             self.button(
+                " Director",
+                self.director,
+                "sparkles",
+                "Find highlights, edit takes, and analyze your mix",
+                "director",
+            )
+        )
+        bar.addWidget(
+            self.button(
                 "Remix Lab",
                 self.remix_lab,
                 tip="Edit the transcript, save versions and build a review folder",
@@ -248,7 +262,7 @@ class Window(QMainWindow):
         )
         bar.addStretch()
         self.title = label("Untitled", "title")
-        self.title.setMaximumWidth(240)
+        self.title.setMaximumWidth(200)
         bar.addWidget(self.title)
         bar.addStretch()
         self.light = self.button("", self.toggle, "sun", "Switch theme", "ghost")
@@ -306,16 +320,32 @@ class Window(QMainWindow):
         row(script, label("Words / scene"), None, self.limit)
         script.addWidget(self.button("Build scenes", self.breakdown, "script", name="primary"))
         script.addWidget(self.button("Transcribe voice", self.transcribe, "voice"))
+        self.sync_script_btn = self.button(
+            "Sync written script",
+            self.sync_script,
+            "script",
+            "Time your draft against narration, or existing captions when Voice is empty",
+        )
+        script.addWidget(self.sync_script_btn)
         ai_box = layout(True, 0, 7)
-        self.left.addTab(panel(ai_box), "AI")
+        ai_scroll = QScrollArea()
+        ai_scroll.setWidgetResizable(True)
+        ai_scroll.setWidget(panel(ai_box))
+        self.left.addTab(ai_scroll, "AI")
         ai_box.addSpacing(4)
-        self.ai_score = label("Retention  —", "title")
+        self.ai_score = label("Edit score  —", "title")
         ai_box.addWidget(self.ai_score)
         self.ai_stats = label("Add a script or media", "sub")
         ai_box.addWidget(self.ai_stats)
         self.ai_notes = QPlainTextEdit()
         self.ai_notes.setReadOnly(True)
+        self.ai_notes.setMinimumHeight(112)
         ai_box.addWidget(self.ai_notes, 1)
+        ai_box.addWidget(
+            self.button(" Open Director", self.director, "sparkles", name="director")
+        )
+        self.direction_mode = combo([v.title() for v in ai.DIRECTION_MODES])
+        row(ai_box, label("Direction"), None, self.direction_mode)
         ai_box.addWidget(
             self.button(
                 " Auto-Direct",
@@ -330,7 +360,12 @@ class Window(QMainWindow):
             self.button(
                 "Power words", self.mark_power_words, "bolt", "Highlight high-impact words"
             ),
-            self.button("Tighten", self.tighten_gaps, "script", "Close long dead-air gaps"),
+            self.button(
+                "Tighten",
+                self.tighten_gaps,
+                "script",
+                "Cut internal caption gaps to 220 ms on every track, including uncaptioned audio",
+            ),
         )
         row(
             ai_box,
@@ -347,7 +382,7 @@ class Window(QMainWindow):
         side = panel(left)
         side.setFixedWidth(285)
         main.addWidget(side)
-        middle = layout(True, 8, 3)
+        middle = layout(True, 6, 3)
         self.status = label("")
         self.status.setMinimumWidth(60)
         self.status.setMaximumWidth(265)
@@ -392,6 +427,21 @@ class Window(QMainWindow):
         right.addWidget(self.controls)
         self.design()
         self.properties()
+        finish = layout(True, 8, 10)
+        self.controls.addTab(panel(finish), "Finish")
+        finish.addWidget(label("COLOR GRADE", "section"))
+        self.look = combo([v.title() for v in LOOKS])
+        self.look.activated.connect(self.update_style)
+        finish.addWidget(self.look)
+        self.progress = QCheckBox("Show progress bar")
+        self.progress.toggled.connect(self.update_style)
+        finish.addWidget(self.progress)
+        note = label(
+            "The bar uses the caption accent color. Clean masters keep the color grade and omit the bar."
+        )
+        note.setWordWrap(True)
+        finish.addWidget(note)
+        finish.addStretch()
         sidebar = panel(right)
         sidebar.setFixedWidth(286)
         main.addWidget(sidebar)
@@ -467,10 +517,10 @@ class Window(QMainWindow):
             h.addWidget(w)
             self.place.append(w)
         box.addLayout(h)
-        self.mode_ctl = combo(["Single", "Highlight"])
+        self.mode_ctl = combo([mode.title() for mode in CAPTION_MODES])
         self.mode_ctl.activated.connect(self.update_style)
         row(box, label("Mode"), None, self.mode_ctl)
-        self.anim = combo(["Pop", "Rise", "Fade", "Bounce", "Karaoke", "None"])
+        self.anim = combo([mode.title() for mode in ANIMATIONS])
         self.anim.activated.connect(self.update_style)
         row(box, label("Animation"), None, self.anim)
         self.word = QLineEdit()
@@ -486,7 +536,10 @@ class Window(QMainWindow):
 
     def properties(self):
         box = layout(True, 2, 10)
-        self.controls.addTab(panel(box), "Clip")
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(panel(box))
+        self.controls.addTab(scroll, "Clip")
         self.audio_select = combo([])
         self.audio_select.setMinimumWidth(100)
         self.audio_select.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
@@ -554,7 +607,7 @@ class Window(QMainWindow):
         QMessageBox.information(
             self,
             APP,
-            "ShortsKit Studio 0.4.0\nMIT · Local video editor with built-in offline AI\n\nUses Qt for Python (LGPLv3) and PocketSphinx (BSD). See the bundled notices for licenses. FFmpeg is provided separately.\n\nSpace plays, Delete removes a clip. Drag the right edge to resize a word or scene. Double-click media to append.",
+            "ShortsKit Studio 0.5.0\nMIT · Local video editor with built-in offline AI\n\nUses Qt for Python (LGPLv3) and PocketSphinx (BSD). See the bundled notices for licenses. FFmpeg is provided separately.\n\nSpace plays, Delete removes a clip. Drag the right edge to resize a word or scene. Double-click media to append.",
         )
 
     def setup(self):
@@ -673,6 +726,15 @@ class Window(QMainWindow):
         if self.edit.assets:
             self.library.setCurrentRow(max(0, min(current, len(self.edit.assets) - 1)))
 
+    def director(self):
+        from .director import Director
+
+        require(not self.locked, "Wait for the current task to finish.")
+        self.pause()
+        dialog = Director(self)
+        dialog.exec()
+        dialog.deleteLater()
+
     def remix_lab(self):
         from .lab import RemixLab
 
@@ -699,7 +761,8 @@ class Window(QMainWindow):
             self.analyze(self.edit.assets)
         self.seek(0)
 
-    def reset(self, edit, path=None, versions=None):
+    def reset(self, edit, path=None, versions=None, *, demo_title="Horizon"):
+        self.demo_title = demo_title
         self.versions = self.saved_versions = versions or {}
         self.pause()
         self.edit = edit
@@ -785,7 +848,7 @@ class Window(QMainWindow):
             self.path.stem
             if self.path
             else (
-                "Horizon"
+                self.demo_title
                 if self.edit.assets
                 and self.edit.assets[0] == str(examples() / "quickstart/midnight.png")
                 else "Untitled"
@@ -816,6 +879,8 @@ class Window(QMainWindow):
                 w.setChecked(w.text().lower() == s.position)
             self.transition.setCurrentText(self.edit.settings.transition.title())
             self.fade.setValue(self.edit.settings.fade_ms)
+            self.look.setCurrentText(self.edit.settings.look.title())
+            self.progress.setChecked(self.edit.settings.progress)
             self.fade.setEnabled(self.edit.settings.transition == "dip")
             self.ducking_chk.setChecked(self.edit.settings.ducking)
             self.polish_chk.setChecked(self.edit.settings.voice_polish)
@@ -908,7 +973,7 @@ class Window(QMainWindow):
             scene_motion=tuple(c.motion for c in self.edit.video),
         )
         self.ai_report = report
-        self.ai_score.setText(f"Retention  {report.score} / 100  ({report.grade})")
+        self.ai_score.setText(f"Edit score  {report.score} / 100  ({report.grade})")
         self.ai_stats.setText(
             f"{report.wpm} WPM  ·  avg {report.avg_cut_ms / 1000:.1f}s  ·  loop {report.loop_score}"
         )
@@ -1099,6 +1164,8 @@ class Window(QMainWindow):
                 fade_ms=self.fade.value(),
                 ducking=self.ducking_chk.isChecked(),
                 voice_polish=self.polish_chk.isChecked(),
+                look=self.look.currentText().lower(),
+                progress=self.progress.isChecked(),
             )
 
         self.commit(change)
@@ -1234,7 +1301,12 @@ class Window(QMainWindow):
 
         def apply(e):
             summary_holder.append(
-                ai.auto_direct_edit(e, focus_map=focus_map, beats_ms=beats or None)
+                ai.auto_direct_edit(
+                    e,
+                    focus_map=focus_map,
+                    beats_ms=beats or None,
+                    mode=self.direction_mode.currentText().lower(),
+                )
             )
 
         self.commit(apply, False)
@@ -1251,8 +1323,8 @@ class Window(QMainWindow):
 
     def tighten_gaps(self):
         require(self.edit.words, "Add a script or captions first.")
-        self.commit(lambda e: setattr(e, "words", ai.tighten_words(e.words)), False)
-        self.message("Tightened long gaps between captions")
+        self.use_cut(remix.tighten(self.edit, 220))
+        self.message("Cut long caption gaps across all tracks")
 
     def snap_to_beats(self):
         beats = self._all_beats()
@@ -1331,13 +1403,42 @@ class Window(QMainWindow):
         self.commit(change, False)
         self.left.setCurrentIndex(1)
 
-    def transcribe(self):
+    def voices(self):
         require(self.edit.voice, "Add narration to the Voice track first.")
         voices = sorted(self.edit.voice, key=lambda c: c.start)
         require(
             all(a.end <= b.start for a, b in zip(voices, voices[1:], strict=False)),
             "Separate overlapping voice clips before transcription.",
         )
+        return voices
+
+    def sync_script(self):
+        from .editorial import align_script
+
+        edit = self.edit
+        require(edit.script.strip(), "Enter your finished script first.")
+        voices = self.voices() if edit.voice else []
+
+        def sync():
+            words = (
+                [w for clip in voices for w in analysis.transcribe(clip)]
+                if voices
+                else edit.words
+            )
+            return align_script(edit.script, words, edit.settings.fps)
+
+        def apply(result):
+            words, count = result
+            self.commit(lambda e: setattr(e, "words", words), False)
+            if self.edit.words == words:
+                self.message(
+                    f"Matched {count}/{len(words)} script words · check estimated gaps"
+                )
+
+        self.busy("Matching written script…", sync, apply)
+
+    def transcribe(self):
+        voices = self.voices()
         self.busy(
             "Transcribing English locally…",
             lambda: [word for clip in voices for word in analysis.transcribe(clip)],
@@ -1449,6 +1550,12 @@ class Window(QMainWindow):
     def demo(self):
         if self.confirm():
             self.reset(example())
+
+    def director_demo(self):
+        if self.confirm():
+            self.reset(
+                Edit.load(examples() / "studio/director.shortskit"), demo_title="Blue hour"
+            )
 
     def open(self):
         if self.confirm():

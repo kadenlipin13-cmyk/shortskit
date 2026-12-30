@@ -106,9 +106,11 @@ def deliver(
             render(project, folder / "video.mp4", width=width, cancel=cancel)
             if clean:
                 report(f"{label} · Preparing clean master")
-                if project.tokens:
+                if project.tokens or project.video.progress:
                     render(
-                        replace(project, tokens=[]),
+                        replace(
+                            project, tokens=[], video=replace(project.video, progress=False)
+                        ),
                         folder / "clean.mp4",
                         width=width,
                         cancel=cancel,

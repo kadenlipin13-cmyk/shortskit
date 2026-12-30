@@ -269,7 +269,7 @@ def mark_power_words(tokens: list[Cue], max_ratio: float = 0.25) -> list[Cue]:
         ((score, i) for i, score in enumerate(scores) if score >= 0.42),
         key=lambda pair: (-pair[0], pair[1]),
     )
-    chosen: set[int] = set()
+    chosen: set[int] = {i for i, word in enumerate(tokens) if word.emphasis}
     for score, idx in ranked:
         if len(chosen) >= cap:
             break
@@ -762,16 +762,23 @@ def snap_scenes_to_beats(
     ]
 
 
+DIRECTION_MODES = ("balanced", "kinetic", "calm", "explain")
+
+
 def auto_direct_edit(
     edit: Any,
     *,
     focus_map: Mapping[str, float] | None = None,
     beats_ms: Sequence[int] | None = None,
+    mode: str = "balanced",
 ) -> DirectSummary:
     """Apply local AI upgrades directly to a Studio Edit (fully undoable)."""
+    if mode not in DIRECTION_MODES:
+        raise ShortsError("Unknown directing mode")
+    ratios = {"balanced": 0.25, "calm": 0.12, "kinetic": 0.36, "explain": 0.22}
     power_marked = 0
     if edit.words:
-        directed_words = mark_power_words(edit.words)
+        directed_words = mark_power_words(edit.words, ratios[mode])
         power_marked = sum(1 for c in directed_words if c.emphasis)
         edit.words = directed_words
 
@@ -779,6 +786,7 @@ def auto_direct_edit(
     motions_assigned = 0
     if edit.video:
         updated_video = []
+        ranges = list(edit.intervals("video"))
         for i, clip in enumerate(edit.video):
             new_focus = clip.focus
             if focus_map and clip.path in focus_map:
@@ -788,13 +796,27 @@ def auto_direct_edit(
                     focuses_applied += 1
             new_motion = clip.motion
             if clip.motion == "none":
-                new_motion = (
-                    "zoom_in" if i == 0 else _MOTION_CYCLE[(i - 1) % len(_MOTION_CYCLE)]
-                )
+                a, b = ranges[i]
+                hot = any(a <= w.start < b and w.emphasis for w in edit.words)
+                if mode == "kinetic":
+                    new_motion = "punch" if hot else ("tilt_up" if i % 2 else "zoom_in")
+                elif mode == "calm":
+                    new_motion = ("breathe", "zoom_out")[i % 2]
+                elif mode == "explain":
+                    new_motion = "zoom_in" if hot else "breathe"
+                elif i == 0:
+                    new_motion = "zoom_in"
+                elif hot:
+                    new_motion = "punch"
+                else:
+                    new_motion = _MOTION_CYCLE[(i - 1) % len(_MOTION_CYCLE)]
                 motions_assigned += 1
             updated_video.append(replace(clip, focus=new_focus, motion=new_motion))
-        if beats_ms:
-            updated_video = snap_scenes_to_beats(updated_video, beats_ms)
+        if beats_ms and mode != "calm":
+            snapped = snap_scenes_to_beats(updated_video, beats_ms)
+            minimum = 2 * edit.settings.fade_ms if edit.settings.transition == "dip" else 1
+            if all(c.length >= minimum for c in snapped):
+                updated_video = snapped
         edit.video = updated_video
 
     voice_polish_enabled = False
@@ -808,7 +830,13 @@ def auto_direct_edit(
         ducking_enabled = True
     edit.settings = new_settings
 
-    if edit.style.animation == "none":
+    if mode == "explain":
+        edit.style = replace(edit.style, caption_mode="phrase", animation="fade")
+    elif mode == "calm":
+        edit.style = replace(edit.style, caption_mode="phrase", animation="blur")
+    elif mode == "kinetic":
+        edit.style = replace(edit.style, caption_mode="highlight", animation="bounce")
+    elif edit.style.animation == "none":
         edit.style = replace(edit.style, animation="bounce")
 
     shots = [Cue(a, b, "") for a, b in edit.intervals("video")]
@@ -830,6 +858,24 @@ def auto_direct_edit(
     )
 
 
+class _LoopbackOnly(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        raise ShortsError("Local model redirects are disabled.")
+
+
+def _local_open(request, timeout):
+    # Never send a local transcript through a system proxy or follow redirects.
+    return urllib.request.build_opener(urllib.request.ProxyHandler({}), _LoopbackOnly()).open(
+        request, timeout=timeout
+    )
+
+
+def _object(value):
+    if not isinstance(value, dict):
+        raise ShortsError("Expected an object from the local model.")
+    return value
+
+
 def local_llm_suggest(
     script: str,
     endpoint: str = "http://127.0.0.1:11434",
@@ -847,17 +893,29 @@ def local_llm_suggest(
     clean_script = script.strip()
     if not clean_script:
         raise ShortsError("Write a script first before asking the local model.")
+    if (
+        parsed.username is not None
+        or parsed.password is not None
+        or parsed.path not in {"", "/"}
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ShortsError("Use only a loopback host and port.")
     base = endpoint.rstrip("/")
     chosen_model = model.strip()
     try:
         if not chosen_model:
-            with urllib.request.urlopen(f"{base}/api/tags", timeout=min(timeout, 3)) as resp:
-                tags = json.loads(resp.read().decode("utf8"))
+            with _local_open(f"{base}/api/tags", timeout=min(timeout, 3)) as resp:
+                tags = _object(json.loads(resp.read(1_000_000).decode("utf8")))
             models = tags.get("models") or []
             if not models:
                 raise ShortsError(
                     "Ollama is running, but no local models are installed (try: ollama pull llama3.2)."
                 )
+            if not isinstance(models, list) or not isinstance(
+                _object(models[0]).get("name"), str
+            ):
+                raise ShortsError("Ollama returned an invalid model list.")
             chosen_model = models[0]["name"]
         prompt = (
             "Return JSON only with keys 'titles' (3 short 2-5 word viral titles) and "
@@ -873,14 +931,28 @@ def local_llm_suggest(
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            raw = json.loads(resp.read().decode("utf8"))
-        data = json.loads(raw.get("response", "{}"))
-    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+        with _local_open(req, timeout=timeout) as resp:
+            raw = _object(json.loads(resp.read(1_000_000).decode("utf8")))
+        data = _object(json.loads(raw.get("response", "{}")))
+    except (
+        urllib.error.URLError,
+        TimeoutError,
+        OSError,
+        json.JSONDecodeError,
+        TypeError,
+        UnicodeError,
+        RecursionError,
+    ) as exc:
         raise ShortsError(
             "No local Ollama model reachable at 127.0.0.1:11434. "
             "Built-in ShortsKit AI still works offline without Ollama."
         ) from exc
+    if any(
+        not isinstance(data.get(k, []), list)
+        or any(not isinstance(s, str) for s in data.get(k, []))
+        for k in ("titles", "hooks")
+    ):
+        raise ShortsError("Expected title and hook lists from the local model.")
     titles = [str(x).strip() for x in data.get("titles", []) if str(x).strip()][:3]
     hooks = [str(x).strip() for x in data.get("hooks", []) if str(x).strip()][:3]
     return {"titles": titles, "hooks": hooks}

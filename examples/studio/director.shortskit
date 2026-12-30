@@ -1,0 +1,283 @@
+{
+  "assets": [
+    "../quickstart/midnight.png",
+    "sunrise.mp4"
+  ],
+  "video": [
+    {
+      "path": 0,
+      "length": 19894,
+      "start": 0,
+      "gain": 1.0,
+      "motion": "breathe"
+    }
+  ],
+  "words": [
+    {
+      "start": 80,
+      "end": 428,
+      "text": "What"
+    },
+    {
+      "start": 438,
+      "end": 833,
+      "text": "color"
+    },
+    {
+      "start": 843,
+      "end": 1143,
+      "text": "is"
+    },
+    {
+      "start": 1153,
+      "end": 1736,
+      "text": "midnight?",
+      "emphasis": true
+    },
+    {
+      "start": 1906,
+      "end": 2301,
+      "text": "Watch"
+    },
+    {
+      "start": 2311,
+      "end": 2612,
+      "text": "the"
+    },
+    {
+      "start": 2622,
+      "end": 3064,
+      "text": "ridge,"
+    },
+    {
+      "start": 3074,
+      "end": 3375,
+      "text": "not"
+    },
+    {
+      "start": 3385,
+      "end": 3686,
+      "text": "the"
+    },
+    {
+      "start": 3696,
+      "end": 4044,
+      "text": "sky."
+    },
+    {
+      "start": 4214,
+      "end": 4514,
+      "text": "At"
+    },
+    {
+      "start": 4524,
+      "end": 5060,
+      "text": "midnight"
+    },
+    {
+      "start": 5070,
+      "end": 5371,
+      "text": "the"
+    },
+    {
+      "start": 5381,
+      "end": 5964,
+      "text": "mountains"
+    },
+    {
+      "start": 5974,
+      "end": 6275,
+      "text": "are"
+    },
+    {
+      "start": 6285,
+      "end": 6727,
+      "text": "almost"
+    },
+    {
+      "start": 6737,
+      "end": 7038,
+      "text": "the"
+    },
+    {
+      "start": 7048,
+      "end": 7396,
+      "text": "same"
+    },
+    {
+      "start": 7406,
+      "end": 7801,
+      "text": "blue."
+    },
+    {
+      "start": 7971,
+      "end": 8272,
+      "text": "Um,"
+    },
+    {
+      "start": 8282,
+      "end": 8724,
+      "text": "here's"
+    },
+    {
+      "start": 8734,
+      "end": 9035,
+      "text": "the"
+    },
+    {
+      "start": 9045,
+      "end": 9487,
+      "text": "trick."
+    },
+    {
+      "start": 9657,
+      "end": 10005,
+      "text": "Lock"
+    },
+    {
+      "start": 10015,
+      "end": 10363,
+      "text": "your"
+    },
+    {
+      "start": 10373,
+      "end": 10815,
+      "text": "camera"
+    },
+    {
+      "start": 10825,
+      "end": 11267,
+      "text": "before"
+    },
+    {
+      "start": 11277,
+      "end": 11813,
+      "text": "sunrise."
+    },
+    {
+      "start": 11983,
+      "end": 12331,
+      "text": "Keep"
+    },
+    {
+      "start": 12341,
+      "end": 12642,
+      "text": "the"
+    },
+    {
+      "start": 12652,
+      "end": 13141,
+      "text": "horizon"
+    },
+    {
+      "start": 13151,
+      "end": 13593,
+      "text": "still."
+    },
+    {
+      "start": 13763,
+      "end": 14111,
+      "text": "Wait"
+    },
+    {
+      "start": 14121,
+      "end": 14422,
+      "text": "for"
+    },
+    {
+      "start": 14432,
+      "end": 14733,
+      "text": "the"
+    },
+    {
+      "start": 14743,
+      "end": 15138,
+      "text": "first"
+    },
+    {
+      "start": 15148,
+      "end": 15496,
+      "text": "band"
+    },
+    {
+      "start": 15506,
+      "end": 15806,
+      "text": "of"
+    },
+    {
+      "start": 15816,
+      "end": 16211,
+      "text": "gold.",
+      "emphasis": true
+    },
+    {
+      "start": 16381,
+      "end": 16682,
+      "text": "Now"
+    },
+    {
+      "start": 16692,
+      "end": 17087,
+      "text": "watch"
+    },
+    {
+      "start": 17097,
+      "end": 17398,
+      "text": "the"
+    },
+    {
+      "start": 17408,
+      "end": 17850,
+      "text": "ridge."
+    },
+    {
+      "start": 18020,
+      "end": 18321,
+      "text": "One"
+    },
+    {
+      "start": 18331,
+      "end": 18773,
+      "text": "shadow"
+    },
+    {
+      "start": 18783,
+      "end": 19272,
+      "text": "becomes"
+    },
+    {
+      "start": 19282,
+      "end": 19724,
+      "text": "three.",
+      "emphasis": true
+    }
+  ],
+  "voice": [],
+  "fx": [],
+  "style": {
+    "font": "Arial",
+    "size": 122,
+    "color": "#FFFFFF",
+    "outline_color": "#101322",
+    "accent_color": "#83EEFA",
+    "outline": 5,
+    "position": "lower",
+    "animation": "flip",
+    "caption_mode": "highlight"
+  },
+  "settings": {
+    "fps": 30,
+    "crf": 18,
+    "transition": "cut",
+    "fade_ms": 120,
+    "motion": "none",
+    "ducking": false,
+    "voice_polish": false,
+    "look": "glacier",
+    "progress": true
+  },
+  "script": "What color is midnight? Watch the ridge, not the sky. At midnight the mountains are almost the same blue. Um, here's the trick. Lock your camera before sunrise. Keep the horizon still. Wait for the first band of gold. Now watch the ridge. One shadow becomes three.",
+  "wpm": 150,
+  "limit": 8,
+  "format": "shortskit/1"
+}

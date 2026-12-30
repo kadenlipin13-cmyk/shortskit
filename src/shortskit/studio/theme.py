@@ -109,6 +109,8 @@ QPushButton:checked,QPushButton#ghost:checked {{background:{active};color:{accen
 QPushButton#primary {{background:{accent};color:#121706;font-weight:700;padding:7px 14px;}}
 QPushButton#primary:hover {{background:#C1E765;}}
 QPushButton#primary:disabled {{background:{field};color:{muted};}}
+QPushButton#director {{background:{active};color:{accent_text};font-weight:700;}}
+QPushButton#director:hover {{border-color:{accent_text};}}
 QPushButton#drop {{border:1px dashed {muted}; color:{text}; min-height:44px;background:{field};}}
 QPushButton#drop:hover {{border:1px dashed {accent_text};}}
 QComboBox::drop-down {{border:0px;width:19px;}}

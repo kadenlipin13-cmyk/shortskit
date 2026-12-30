@@ -11,9 +11,20 @@ from . import ShortsError
 from .captions import Cue, load, scenes, seconds, words
 from .files import read
 
-ANIMATIONS = ("pop", "rise", "fade", "bounce", "karaoke", "none")
-CAPTION_MODES = ("single", "highlight")
-MOTIONS = ("none", "zoom_in", "zoom_out", "pan_left", "pan_right", "punch")
+ANIMATIONS = ("pop", "rise", "fade", "bounce", "karaoke", "blur", "flip", "none")
+CAPTION_MODES = ("single", "highlight", "phrase")
+LOOKS = ("none", "amber", "glacier", "noir", "matte", "vivid")
+MOTIONS = (
+    "none",
+    "zoom_in",
+    "zoom_out",
+    "pan_left",
+    "pan_right",
+    "punch",
+    "breathe",
+    "tilt_up",
+    "tilt_down",
+)
 
 
 @dataclass(frozen=True)
@@ -38,6 +49,8 @@ class Video:
     motion: str = "none"
     ducking: bool = False
     voice_polish: bool = False
+    look: str = "none"
+    progress: bool = False
 
 
 @dataclass(frozen=True)
@@ -129,7 +142,7 @@ def _settings(template: dict, config: dict) -> tuple[Style, Video]:
     if style.animation not in ANIMATIONS:
         raise ShortsError("animation must be " + ", ".join(ANIMATIONS[:-1]) + " or none")
     if style.caption_mode not in CAPTION_MODES:
-        raise ShortsError("caption_mode must be single or highlight")
+        raise ShortsError("caption_mode must be single, highlight or phrase")
     if style.position not in ("upper", "center", "lower"):
         raise ShortsError("position must be upper, center or lower")
     if video.transition not in ("cut", "dip"):
@@ -140,6 +153,10 @@ def _settings(template: dict, config: dict) -> tuple[Style, Video]:
         raise ShortsError("ducking must be true or false")
     if type(video.voice_polish) is not bool:
         raise ShortsError("voice_polish must be true or false")
+    if video.look not in LOOKS:
+        raise ShortsError("look must be one of " + ", ".join(LOOKS))
+    if type(video.progress) is not bool:
+        raise ShortsError("progress must be true or false")
     return style, video
 
 
