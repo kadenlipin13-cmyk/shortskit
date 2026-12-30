@@ -11,9 +11,10 @@ from threading import Event
 
 try:
     from PySide6.QtCore import QSettings, QSize, QStandardPaths, Qt, QThreadPool, QTimer, QUrl
-    from PySide6.QtGui import QColor, QFont, QIcon, QKeySequence, QPixmap, QShortcut
+    from PySide6.QtGui import QColor, QFont, QIcon, QKeySequence, QPixmap
     from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer, QVideoSink
     from PySide6.QtWidgets import (
+        QAbstractItemView,
         QApplication,
         QCheckBox,
         QColorDialog,
@@ -48,8 +49,11 @@ from shortskit.media import MOVIE
 from shortskit.project import ANIMATIONS, CAPTION_MODES, LOOKS, MOTIONS, project
 from shortskit.render import render
 
-from . import analysis, remix, theme
+from . import analysis, remix, theme, trim_ui
 from .model import MAX, PRESETS, Clip, Edit, move, require, save_json, timecode, trim_audio
+from .navigation import filter_assets, used_assets
+from .navigation_ui import Navigation, native
+from .session_ui import Session
 from .timeline import Timeline
 from .widgets import Job, Library, Viewer, choose_engine
 
@@ -177,7 +181,10 @@ class Window(QMainWindow):
         self.resize(1340, 880)
         self.setMinimumSize(1024, 690)
         self.setWindowIcon(QIcon(theme.mark()))
+        self.navigation = Navigation(self)
+        self.session = Session(self)
         self.build()
+        self.navigation.install()
         self.apply_theme()
         self.player.playbackStateChanged.connect(self.play_icon)
         self.player.positionChanged.connect(self.sync_position)
@@ -214,6 +221,7 @@ class Window(QMainWindow):
         bar.addWidget(label("ShortsKit Studio", "brand"))
         file = self.button("File", None, "file", name="ghost")
         menu = QMenu(file)
+        self.file_commands = []
         for title, fn, shortcut in [
             ("New project", self.new, "Ctrl+N"),
             ("Open project…", self.open, "Ctrl+O"),
@@ -223,6 +231,8 @@ class Window(QMainWindow):
             ("Save as…", lambda: self.save(True), "Ctrl+Shift+S"),
             ("Import captions…", self.import_captions, ""),
             ("Export captions…", self.export_captions, ""),
+            ("Transcript…", self.transcript, "Ctrl+Shift+T"),
+            ("Story coach…", self.coach, "Ctrl+Shift+A"),
             ("AI Director…", self.director, "Ctrl+Shift+D"),
             ("Remix Lab…", self.remix_lab, "Ctrl+Shift+R"),
             ("Media setup…", self.setup, ""),
@@ -233,13 +243,24 @@ class Window(QMainWindow):
                 and not (examples() / "studio/project.toml").exists()
             ):
                 continue
+            self.file_commands.append((title, shortcut, fn))
             action = menu.addAction(title)
+            if fn == self.open:
+                self.session.install(menu)
             if shortcut:
                 action.setShortcut(QKeySequence(shortcut))
                 self.centralWidget().addAction(action)
             action.triggered.connect(lambda checked=False, f=fn: self.guard(f))
         file.setMenu(menu)
         bar.addWidget(file)
+        bar.addWidget(
+            self.button(
+                "Find   " + native("Ctrl+K"),
+                self.navigation.palette,
+                "search",
+                "Find commands and shortcuts",
+            )
+        )
         self.back = self.button("", lambda: self.history(False), "undo", "Undo", "ghost")
         self.forward = self.button("", lambda: self.history(True), "redo", "Redo", "ghost")
         bar.addWidget(self.back)
@@ -262,8 +283,12 @@ class Window(QMainWindow):
         )
         bar.addStretch()
         self.title = label("Untitled", "title")
-        self.title.setMaximumWidth(200)
-        bar.addWidget(self.title)
+        self.title.setMaximumWidth(170)
+        self.title.setMinimumWidth(0)
+        self.title.setSizePolicy(
+            self.title.sizePolicy().Policy.Ignored, self.title.sizePolicy().Policy.Preferred
+        )
+        bar.addWidget(self.title, 2)
         bar.addStretch()
         self.light = self.button("", self.toggle, "sun", "Switch theme", "ghost")
         bar.addWidget(self.light)
@@ -291,7 +316,31 @@ class Window(QMainWindow):
                 "drop",
             )
         )
+        self.search = QLineEdit()
+        self.search.setClearButtonEnabled(True)
+        self.search.setPlaceholderText("Search media   " + native("Ctrl+F"))
+        library.addWidget(self.search)
+        self.kind = combo(["All", "Image", "Video", "Audio", "Used", "Unused"])
+        self.kind.setToolTip("Filter by media type or timeline use")
+        self.order = combo(["Added", "Name", "Longest"])
+        self.order.setToolTip("Sort the media bin")
+        row(
+            library,
+            self.kind,
+            self.order,
+            self.button(
+                "",
+                self.prune_assets,
+                "trash",
+                "Remove unused items from this bin only",
+                "ghost",
+            ),
+        )
         self.library = Library()
+        self.library.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.search.textChanged.connect(self.refresh_library)
+        self.kind.currentIndexChanged.connect(self.refresh_library)
+        self.order.currentIndexChanged.connect(self.refresh_library)
         self.library.setDragEnabled(True)
         self.library.setIconSize(QSize(62, 55))
         self.library.setSpacing(2)
@@ -327,6 +376,11 @@ class Window(QMainWindow):
             "Time your draft against narration, or existing captions when Voice is empty",
         )
         script.addWidget(self.sync_script_btn)
+        script.addWidget(
+            self.button(
+                "Transcript…", self.transcript, "words", "Search words and edit caption timing"
+            )
+        )
         ai_box = layout(True, 0, 7)
         ai_scroll = QScrollArea()
         ai_scroll.setWidgetResizable(True)
@@ -343,6 +397,14 @@ class Window(QMainWindow):
         ai_box.addWidget(self.ai_notes, 1)
         ai_box.addWidget(
             self.button(" Open Director", self.director, "sparkles", name="director")
+        )
+        ai_box.addWidget(
+            self.button(
+                " Story coach",
+                self.coach,
+                "script",
+                "Compare openings and diagnose script pacing",
+            )
         )
         self.direction_mode = combo([v.title() for v in ai.DIRECTION_MODES])
         row(ai_box, label("Direction"), None, self.direction_mode)
@@ -381,12 +443,31 @@ class Window(QMainWindow):
         )
         side = panel(left)
         side.setFixedWidth(285)
+        self.side = side
         main.addWidget(side)
         middle = layout(True, 6, 3)
         self.status = label("")
         self.status.setMinimumWidth(60)
         self.status.setMaximumWidth(265)
-        row(middle, label("  PREVIEW", "section"), None, self.status, None, label("9:16   "))
+        self.rate = combo(["0.5×", "0.75×", "1×", "1.25×", "1.5×", "2×"])
+        self.rate.setCurrentIndex(2)
+        self.rate.setToolTip("Playback speed · does not affect export")
+        self.rate.currentIndexChanged.connect(self.update_rate)
+        row(
+            middle,
+            label("  PREVIEW", "section"),
+            None,
+            self.status,
+            None,
+            self.rate,
+            self.button(
+                "",
+                self.navigation.focus,
+                "expand",
+                "Focus preview / restore panels (F)",
+                "ghost",
+            ),
+        )
         self.viewer = Viewer()
         middle.addWidget(self.viewer, 1)
         self.clock = label("00:00.00", "readout")
@@ -444,15 +525,22 @@ class Window(QMainWindow):
         finish.addStretch()
         sidebar = panel(right)
         sidebar.setFixedWidth(286)
+        self.inspector = sidebar
         main.addWidget(sidebar)
         bottom = layout(True, 7, 1)
         self.track_text = label("")
         self.remove_btn = self.button("", self.remove, "trash", "Delete selected clip", "ghost")
+        self.navigation.menus = {
+            name: self.button(name, None, name="ghost") for name in ("Move", "Markers", "Range")
+        }
         row(
             bottom,
             label("  Timeline", "title"),
             self.track_text,
             None,
+            self.navigation.range_label,
+            *self.navigation.menus.values(),
+            trim_ui.menu_button(self),
             self.remove_btn,
             self.button("", lambda: self.timeline.scale(-1), "minus", "Zoom out", "ghost"),
             self.button("Fit", lambda: self.fit(), name="ghost"),
@@ -464,17 +552,23 @@ class Window(QMainWindow):
         self.scroll.setFixedHeight(210)
         self.scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         bottom.addWidget(self.scroll)
-        root.addWidget(panel(bottom))
-        for keys, fn in [
-            ("Ctrl+Z", lambda: self.history(False)),
-            ("Ctrl+Shift+Z", lambda: self.history(True)),
-            ("Ctrl+E", self.export),
-            ("Space", self.toggle_play),
-            ("Delete", self.remove),
-            ("Backspace", self.remove),
-        ]:
-            shortcut = QShortcut(QKeySequence(keys), self.centralWidget())
-            shortcut.activated.connect(lambda f=fn: self.guard(f))
+        self.bottom = panel(bottom)
+        root.addWidget(self.bottom)
+
+    def update_rate(self):
+        self.player.setPlaybackRate(float(self.rate.currentText()[:-1]))
+
+    def coach(self):
+        from .coach_ui import open_coach
+
+        self.pause()
+        open_coach(self)
+
+    def transcript(self):
+        from .transcript_ui import open_transcript
+
+        self.pause()
+        open_transcript(self)
 
     def design(self):
         box = layout(True, 2, 7)
@@ -607,7 +701,7 @@ class Window(QMainWindow):
         QMessageBox.information(
             self,
             APP,
-            "ShortsKit Studio 0.5.0\nMIT · Local video editor with built-in offline AI\n\nUses Qt for Python (LGPLv3) and PocketSphinx (BSD). See the bundled notices for licenses. FFmpeg is provided separately.\n\nSpace plays, Delete removes a clip. Drag the right edge to resize a word or scene. Double-click media to append.",
+            "ShortsKit Studio 0.6.0\nMIT · Local video editor with built-in offline AI\n\nUses Qt for Python (LGPLv3) and PocketSphinx (BSD). See the bundled notices for licenses. FFmpeg is provided separately.\n\nSpace plays, Delete removes a clip. Drag the right edge to resize a word or scene. Double-click media to append.",
         )
 
     def setup(self):
@@ -703,9 +797,18 @@ class Window(QMainWindow):
         return Path(path).name
 
     def refresh_library(self):
-        current = self.library.currentRow()
+        current = self.library.currentItem()
+        focus = current.data(Qt.UserRole) if current else None
+        selected = {item.data(Qt.UserRole) for item in self.library.selectedItems()}
         self.library.clear()
-        for path in self.edit.assets:
+        paths = filter_assets(
+            self.edit,
+            self.search.text(),
+            self.kind.currentText(),
+            self.order.currentText(),
+            self.info,
+        )
+        for path in paths:
             m = self.info.get(path)
             ico = (
                 QIcon(self.thumbs[path])
@@ -723,8 +826,19 @@ class Window(QMainWindow):
             item.setData(Qt.UserRole, path)
             item.setToolTip(path)
             self.library.addItem(item)
-        if self.edit.assets:
-            self.library.setCurrentRow(max(0, min(current, len(self.edit.assets) - 1)))
+        if paths:
+            self.library.setCurrentRow(paths.index(focus) if focus in paths else 0)
+            if selected.intersection(paths):
+                for i, path in enumerate(paths):
+                    self.library.item(i).setSelected(path in selected)
+
+    def prune_assets(self):
+        used = used_assets(self.edit)
+        keep = [path for path in self.edit.assets if path in used]
+        removed = len(self.edit.assets) - len(keep)
+        if removed:
+            self.commit(lambda e: setattr(e, "assets", keep), metadata=True)
+        self.message(f"Removed {removed} unused items · files unchanged")
 
     def director(self):
         from .director import Director
@@ -762,6 +876,8 @@ class Window(QMainWindow):
         self.seek(0)
 
     def reset(self, edit, path=None, versions=None, *, demo_title="Horizon"):
+        self.navigation.reset()
+        self.session.remember(path)
         self.demo_title = demo_title
         self.versions = self.saved_versions = versions or {}
         self.pause()
@@ -773,13 +889,16 @@ class Window(QMainWindow):
         self.undo_stack.clear()
         self.redo_stack.clear()
         self.saved = deepcopy(edit)
+        self.search.clear()
+        self.kind.setCurrentIndex(0)
+        self.library.clear()
         self.timeline.zoom = 1
         self.refresh()
         if self.engine:
             self.analyze(edit.assets)
         self.refresh_library()
 
-    def commit(self, fn, selection=None, *, draft=False):
+    def commit(self, fn, selection=None, *, draft=False, metadata=False):
         original = self.edit
         try:
             if isinstance(fn, Edit):
@@ -805,11 +924,14 @@ class Window(QMainWindow):
         self.writing = draft
         self.redo_stack.clear()
         self.edit = candidate
-        if original.assets != candidate.assets:
+        if original.assets != candidate.assets or (
+            not draft and self.kind.currentText() in ("Used", "Unused")
+        ):
             self.refresh_library()
         if selection is not None:
             self.selection = selection or None
-        if draft:
+        if draft or metadata:
+            self.timeline.update()
             self.header()
         else:
             self.refresh()
@@ -857,6 +979,8 @@ class Window(QMainWindow):
         title += (
             "  •" if self.saved != self.edit or self.saved_versions != self.versions else ""
         )
+        self.session.schedule(self.saved != self.edit or self.saved_versions != self.versions)
+        self.title.setToolTip(title)
         self.title.setText(title)
         self.setWindowTitle(title + "  —  " + APP)
         self.back.setEnabled(bool(self.undo_stack))
@@ -1001,6 +1125,8 @@ class Window(QMainWindow):
             f"  {len(self.edit.video)} scenes   ·   {len(self.edit.words)} words"
         )
         self.timeline.scale()
+        if max(self.navigation.start or 0, self.navigation.end or 0) > self.edit.duration:
+            self.navigation.clear()
         self.position = min(self.position, self.edit.duration)
         self.clock.setText(timecode(self.position))
         self.seq += 1
@@ -1059,6 +1185,7 @@ class Window(QMainWindow):
             and not self.player.source().isEmpty()
         ):
             self.preview_ready = True
+            self.update_rate()
             self.player.pause()
             self.play.setEnabled(True)
             if not self.locked:
@@ -1067,6 +1194,8 @@ class Window(QMainWindow):
             if self.position == 0:
                 self.player.setPosition(1)
         if status == QMediaPlayer.EndOfMedia:
+            if self.navigation.reached_end(self.edit.duration):
+                return
             if self.loop_seam and self.preview_ready and self.edit.duration > 0:
                 self.player.setPosition(0)
                 self.player.play()
@@ -1091,6 +1220,7 @@ class Window(QMainWindow):
         self.play_icon()
 
     def pause(self):
+        self.navigation.audition = False
         if self.player.isPlaying():
             self.player.pause()
 
@@ -1105,6 +1235,8 @@ class Window(QMainWindow):
 
     def sync_position(self, ms):
         if self.preview_ready:
+            if self.navigation.reached_end(ms):
+                return
             self.position = min(ms, self.edit.duration)
             self.clock.setText(timecode(self.position))
             self.timeline.update()
@@ -1120,7 +1252,7 @@ class Window(QMainWindow):
 
     def skip(self, direction):
         cuts = [a for a, b in self.edit.intervals("video")] + [self.edit.duration]
-        self.seek(
+        self.navigation.jump(
             next(
                 (
                     x
@@ -1273,6 +1405,7 @@ class Window(QMainWindow):
         )
 
     def toggle_loop_seam(self):
+        self.navigation.audition = False
         self.loop_seam = self.loop_btn.isChecked()
         if self.loop_seam and self.preview_ready and self.edit.duration > 1500:
             self.seek(self.edit.duration - 1500)
@@ -1507,18 +1640,24 @@ class Window(QMainWindow):
                         e.add(lane, Clip(path, data.sound_ms, cursor))
                         cursor += data.sound_ms
 
-            self.commit(apply, False)
-            self.library.setCurrentRow(
-                self.edit.assets.index(paths[-1]) if paths[-1] in self.edit.assets else -1
-            )
+            self.commit(apply, False if lane else None, metadata=lane is None)
+            if not lane:
+                self.kind.setCurrentIndex(0)
+                self.search.clear()
+            for i in range(self.library.count()):
+                if self.library.item(i).data(Qt.UserRole) == paths[-1]:
+                    self.library.clearSelection()
+                    self.library.setCurrentRow(i)
+                    self.library.item(i).setSelected(True)
+                    break
 
         self.analyze(paths, add)
 
     def append_asset(self, lane=None):
-        item = self.library.currentItem()
-        require(item, "Select an imported file first.")
-        path = item.data(Qt.UserRole)
-        require(path in self.info, "Media is still loading.")
+        paths = self.library.selected_paths()
+        require(paths, "Select imported files first.")
+        require(all(path in self.info for path in paths), "Media is still loading.")
+        path = paths[0]
         if not lane:
             lane = "voice" if self.info[path].kind == "Audio" else "video"
         at = (
@@ -1528,7 +1667,7 @@ class Window(QMainWindow):
             if lane == "fx"
             else None
         )
-        self.import_paths([path], lane, at)
+        self.import_paths(paths, lane, at)
 
     def confirm(self):
         if (
@@ -1558,11 +1697,18 @@ class Window(QMainWindow):
             )
 
     def open(self):
+        path = QFileDialog.getOpenFileName(self, "Open project", "", FILTER)[0]
+        if path:
+            self.open_path(Path(path))
+
+    def open_path(self, path, *, recover=False):
         if self.confirm():
-            path = QFileDialog.getOpenFileName(self, "Open project", "", FILTER)[0]
-            if path:
-                edit, versions = remix.load_project(Path(path))
-                self.reset(edit, Path(path), versions)
+            edit, versions = remix.load_project(path)
+            self.reset(edit, None if recover else path, versions)
+            if recover:
+                self.saved = None
+                self.header()
+                self.message("Recovered · Save as a new project")
 
     def choose_output(self, title, default, filters, suffix):
         name = QFileDialog.getSaveFileName(self, title, default, filters)[0]
@@ -1591,6 +1737,7 @@ class Window(QMainWindow):
         if not path:
             return False
         remix.save_project(self.edit, self.versions, path)
+        self.session.remember(path)
         self.saved_versions = self.versions
         self.path = path
         self.saved = deepcopy(self.edit)
@@ -1671,6 +1818,7 @@ class Window(QMainWindow):
         self.player.stop()
         self.player.setSource(QUrl())
         self.pool.waitForDone()
+        self.session.clear()
         self.temp.cleanup()
         event.accept()
 

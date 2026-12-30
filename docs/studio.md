@@ -13,9 +13,9 @@ are for developers.
 
 | System | File | Installation |
 | --- | --- | --- |
-| Mac with Apple silicon | ShortsKit-Studio-0.5.0-macOS-arm64.dmg | Open the disk image, drag **ShortsKit Studio** to Applications, eject the disk and start the copy in Applications. |
-| Intel Mac | ShortsKit-Studio-0.5.0-macOS-x86_64.dmg | Open the disk image and drag Studio into Applications. |
-| Windows x64 | ShortsKit-Studio-0.5.0-Windows-x64.exe | Run Setup, choose an installation folder, then open **ShortsKit Studio** from Start. |
+| Mac with Apple silicon | ShortsKit-Studio-0.6.0-macOS-arm64.dmg | Open the disk image, drag **ShortsKit Studio** to Applications, eject the disk and start the copy in Applications. |
+| Intel Mac | ShortsKit-Studio-0.6.0-macOS-x86_64.dmg | Open the disk image and drag Studio into Applications. |
+| Windows x64 | ShortsKit-Studio-0.6.0-Windows-x64.exe | Run Setup, choose an installation folder, then open **ShortsKit Studio** from Start. |
 
 The Mac app has an ad hoc signature and is unnotarized. The Windows installer
 is unsigned. Your system may show an unknown developer warning or prevent
@@ -57,6 +57,17 @@ and remembers the folder you choose.
 4. Use **File → New project** to start your own cut.
 
 ![Studio with a local speech waveform and editable transcript](studio-light.png)
+
+## Faster editing in 0.6.0
+
+**Find** opens command search and shows shortcuts. Start with one of these guides.
+
+- [Move around the timeline, mark ranges and recover work](navigation.md)
+- [Trim, replace, slip and move clips](trimming.md)
+- [Build a storyboard and compare openings](coach.md)
+- [Review and batch-edit timed captions](transcript.md)
+
+![Previewing glossary changes before applying them](studio-transcript.png)
 
 ## Make your own short
 
@@ -266,7 +277,7 @@ If a cut would exceed a track limit, try a shorter excerpt first.
 your current timeline. **Forget** removes one. Both support Undo and Redo.
 Use **File → Save** to write the whole set to disk. Keep all source files,
 including those used only by versions. The combined file must fit within
-4 MB. Projects from earlier versions open in v0.5.0. Keep a backup if
+4 MB. Projects from earlier versions open in v0.6.0. Keep a backup if
 you also use an older editor, which may reject trims or discard versions.
 
 Choose **1080p** or **4K** in the main toolbar. In Remix Lab, **Export all**

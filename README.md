@@ -11,7 +11,7 @@ TikToks and Instagram Reels. Preview, local AI analysis, speech recognition and
 export all run locally. No account, paid API or subscription is required.
 
 [GitHub Releases](https://github.com/kadenlipin13-cmyk/shortskit/releases) ·
-[Director](#director) · [Remix Lab](#remix-lab) · [Built-in local AI](#built-in-local-ai) · [Studio guide](docs/studio.md) ·
+[Story coach](#story-coach) · [Director](#director) · [Remix Lab](#remix-lab) · [Built-in local AI](#built-in-local-ai) · [Studio guide](docs/studio.md) ·
 [CLI quickstart](#first-render) · [Development](docs/development.md) · [MIT license](LICENSE)
 
 ![ShortsKit Studio with a live vertical preview, caption styling and the four-track timeline](docs/studio-dark.png)
@@ -38,6 +38,27 @@ The desktop installers include Python and the English speech model.
 | Captions and clips | Switch between Single, Highlight and Phrase modes, Pop/Rise/Fade/Bounce/Karaoke/Blur/Flip animations, accent colors, smart-focus zoom/pan motion and Auto-duck FX. |
 | Projects | Undo and redo, switch themes, preview Shorts/TikTok/Reels safe zones and loop seams, and reopen .shortskit files with original media intact. |
 | Preview and delivery | Scrub a 360 × 640 playback copy. Export 1080 × 1920 or 2160 × 3840 MP4 from the originals. |
+
+## Story coach
+
+1. Choose **File → Open Director example** and open **AI → Story coach**.
+2. Type `ridge` into **Focus**, set **Length** to 5 seconds and choose **Rebuild board**.
+3. Review the proposed lines. **Save board as version** creates an editable cut in Remix Lab.
+
+![Story coach with topic matches, a suggested cut and a pacing chart](docs/studio-coach.png)
+
+Coach ranks the words already on your timeline. It uses term weights,
+topic overlap and punctuation to suggest passages. Check the result for
+meaning and listen for audio removed between lines.
+
+| To do this | Start here |
+| --- | --- |
+| Find a command, mark a range, loop a passage or recover work | [Find · Command+K / Ctrl+K](docs/navigation.md) |
+| Split clips, copy scene audio, trim or snap to beats | [Timeline → Edit](docs/trimming.md) |
+| Fix recurring names, split words or adjust caption timing | [File → Transcript](docs/transcript.md) |
+| Compare hooks or look for unanswered questions | [AI → Story coach](docs/coach.md) |
+
+[Explore 50 improvements in v0.6.0](docs/release-0.6.0.md)
 
 ## Director
 
@@ -89,7 +110,7 @@ different lines to the front. The current edit stays in place.
 [Walk through Remix Lab](docs/studio.md#remix-lab) ·
 [Try the three-cut example](examples/studio/remix.shortskit)
 
-With v0.5.0 installed and a checkout of the examples, run the following
+With v0.6.0 installed and a checkout of the examples, run the following
 command from the repository root. Choose a new output folder, then open
 `review/index.html` in a browser.
 
@@ -137,11 +158,11 @@ with `ffprobe`, libass, libx264 and AAC. Make sure both executables are on your 
 | Other Linux distributions | Install FFmpeg, ffprobe and a font such as Liberation Sans through your distribution. |
 
 For the CLI alone, download the **.whl** file from [GitHub Releases](https://github.com/kadenlipin13-cmyk/shortskit/releases).
-Run `python -m pip install shortskit-0.5.0-py3-none-any.whl` in the download
+Run `python -m pip install shortskit-0.6.0-py3-none-any.whl` in the download
 folder using an activated virtual environment. Run `shortskit doctor` to check FFmpeg.
 
 For the **examples**, use Git to clone the repository as shown below. You can
-also extract the **shortskit-0.5.0.tar.gz** source distribution, enter its
+also extract the **shortskit-0.6.0.tar.gz** source distribution, enter its
 directory and start at the virtual environment step. Substitute `python3` or
 `py` for `python` if needed.
 

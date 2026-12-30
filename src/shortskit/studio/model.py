@@ -99,6 +99,12 @@ def require(condition, message):
         raise ShortsError(message)
 
 
+@dataclass(frozen=True, order=True)
+class Marker:
+    ms: int
+    label: str
+
+
 @dataclass
 class Edit:
     assets: list[str] = field(default_factory=list)
@@ -111,6 +117,7 @@ class Edit:
     script: str = ""
     wpm: int = 150
     limit: int = 8
+    markers: list[Marker] = field(default_factory=list)
 
     @property
     def duration(self):
@@ -170,6 +177,23 @@ class Edit:
             and len(self.video) <= 100
             and len(self.voice) + len(self.fx) <= 64,
             "Limit per project is 250 assets, 100 scenes and 64 audio clips",
+        )
+        require(
+            isinstance(self.markers, list) and len(self.markers) <= 500,
+            "Up to 500 markers per cut",
+        )
+        for marker in self.markers:
+            _integer(marker.ms, "Marker position", 0, MAX)
+            require(
+                isinstance(marker.label, str)
+                and 1 <= len(marker.label) <= 80
+                and marker.label.strip()
+                and marker.label.isprintable(),
+                "Use a marker label of 1–80 printable characters",
+            )
+        require(
+            [m.ms for m in self.markers] == sorted({m.ms for m in self.markers}),
+            "Markers must have distinct, increasing times",
         )
         _integer(self.wpm, "Words/min", 30, 400)
         _integer(self.limit, "Words/scene", 1, 200)
@@ -264,6 +288,8 @@ class Edit:
         """Serialize relative to the project file, without writing to disk."""
         self.check()
         data = asdict(self)
+        if not self.markers:
+            del data["markers"]
         for key in ("video", "voice", "fx"):
             for c in data[key]:
                 c["path"] = self.assets.index(c["path"])
@@ -306,6 +332,9 @@ class Edit:
         )
         try:
             edit = cls(script=d["script"], limit=d["limit"], wpm=d["wpm"])
+            marks = d.get("markers", [])
+            require(isinstance(marks, list) and len(marks) <= 500, "Invalid marker list")
+            edit.markers = [Marker(**m) for m in marks]
             edit.apply_template({"style": d["style"], "video": d["settings"]})
             require(
                 isinstance(d["assets"], list) and len(d["assets"]) <= 250, "Invalid media list"

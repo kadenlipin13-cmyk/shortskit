@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.6.0 — Story coach and timeline editing
+
+- Build time-limited storyboards, try different openings, inspect pacing,
+  track question follow-ups and copy post text from timed words.
+- Review transcript edits before applying glossary changes, replacements,
+  span rewrites, emphasis or retiming.
+- Split, join, replace, slip, duplicate and snap media. Preserve the full
+  displayed length of a final scene when reordering it.
+- Search commands, filter and multi-select media, change playback speed,
+  mark and edit ranges, and recover interrupted work.
+- Save markers with each version and carry them through synchronized cuts.
+  Earlier editors can drop this metadata. The CLI remains compatible.
+
+[Release notes and 50 changes](docs/release-0.6.0.md)
+
 ## 0.5.0 — Director
 
 - Find non-overlapping highlights, search by topic, audition ranges, rerank

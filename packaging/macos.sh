@@ -7,7 +7,7 @@ case "$arch" in
   arm64|x86_64) ;;
   *) echo "Unsupported Mac architecture: $arch" >&2; exit 1 ;;
 esac
-dmg="artifacts/ShortsKit-Studio-0.5.0-macOS-$arch.dmg"
+dmg="artifacts/ShortsKit-Studio-0.6.0-macOS-$arch.dmg"
 /usr/bin/lipo "dist/$app/Contents/MacOS/ShortsKit Studio" -verify_arch "$arch"
 mkdir -p artifacts
 stage="$(mktemp -d)"

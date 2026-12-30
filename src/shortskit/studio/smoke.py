@@ -18,9 +18,13 @@ from .model import Edit, require
 
 def verify(app, folder: Path):
     from .app import Window
+    from .coach_ui import Coach
     from .director import Director
     from .lab import RemixLab, start_delivery
+    from .navigation_ui import Palette
     from .remix import load_project
+    from .transcript_ui import Transcript
+    from .trim_ui import act
 
     # Only accept a fresh test folder with a pre-provisioned public test utterance.
     raw = (folder / "speech.raw").read_bytes()
@@ -75,6 +79,46 @@ def verify(app, folder: Path):
         if not window.dark:
             window.toggle()
         window.grab().save(str(folder / "studio-dark.png"))
+        window.search.setText("sunrise")
+        require(window.library.count() == 1, "Media search failed")
+        window.search.clear()
+        window.library.selectAll()
+        require(window.library.selected_paths() == window.edit.assets, "Batch selection failed")
+        menu = Palette(window, window.navigation.commands)
+        menu.query.setText("split playhead")
+        require(len(menu.matches) == 1, "Command search failed")
+        menu.deleteLater()
+        window.navigation.mark()
+        require(
+            len(window.edit.markers) == 1 and window.preview_ready, "Marker interrupted preview"
+        )
+        window.select("video", 0)
+        window.navigation.from_clip()
+        window.navigation.play_range()
+        wait(lambda: window.player.isPlaying(), "range playback")
+        wait(lambda: not window.player.isPlaying(), "range stop")
+        require(abs(window.position - window.navigation.end) < 120, "Playback missed range end")
+        window.navigation.apply("keep")
+        require(len(window.edit.video) == 1 and window.edit.markers, "Range lost its marker")
+        window.history(False)
+        window.select("video", 0)
+        window.seek(1000)
+        act(window, "split")
+        require(len(window.edit.video) == 3, "Split failed")
+        window.history(False)
+        work = Transcript(window)
+        work.show()
+        work.tabs.setCurrentIndex(2)
+        work.rules.setPlainText("Watch = See\nhorizon = skyline")
+        work.all_button.click()
+        work.preview_button.click()
+        require(work.apply_button.isEnabled(), "Transcript preview failed")
+        app.processEvents()
+        work.grab().save(str(folder / "studio-transcript.png"))
+        work.apply_button.click()
+        require(window.edit.words[0].text == "See", "Transcript apply failed")
+        window.history(False)
+        window.demo()
         window.script.setPlainText("First shot. Another scene!")
         window.breakdown()
         require(
@@ -107,6 +151,10 @@ def verify(app, folder: Path):
         timeline.dropEvent(event)
         wait(lambda: len(window.edit.voice) == 1, "audio drop")
         require(max(window.info[window.edit.voice[0].path].peaks) > 0.8, "Empty waveform")
+        require(
+            window.library.selected_paths() == [window.edit.voice[0].path],
+            "Import retained stale selection",
+        )
         window.transcribe()
         wait(lambda: not window.locked, "transcription")
         require(
@@ -279,6 +327,16 @@ def verify(app, folder: Path):
         )
         window.director_demo()
         wait(lambda: window.preview_ready, "Director example")
+        coach = Coach(window)
+        coach.show()
+        coach.topic.setText("ridge")
+        coach.target.setValue(5)
+        coach.rebuild.click()
+        require(coach.picks and coach.report.notes, "Coach returned no suggestions")
+        app.processEvents()
+        coach.grab().save(str(folder / "studio-coach.png"))
+        coach.accept()
+        coach.deleteLater()
         director = Director(window)
         director.show()
         director.target.setValue(5)
@@ -322,7 +380,7 @@ def verify(app, folder: Path):
         app.processEvents()
         require(not callback_errors, "\n".join(callback_errors))
         (folder / "passed.txt").write_text(
-            "Studio installation, playback, timeline, transcription, Director, audio scan, grade, Remix Lab, version save, review folder, 1080p and 4K passed.\n"
+            "Studio installation, commands, media filters, markers, ranges, splitting, transcript, coach, playback, timeline, transcription, Director, audio scan, grade, Remix Lab, version save, review folder, 1080p and 4K passed.\n"
         )
         return 0
     except Exception:
