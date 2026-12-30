@@ -237,14 +237,14 @@ def test_local_llm_privacy_and_mock(monkeypatch):
             ).encode()
         )
 
-    monkeypatch.setattr("urllib.request.urlopen", fake_open)
+    monkeypatch.setattr("shortskit.ai._local_open", fake_open)
     out = ai.local_llm_suggest("In this town nobody blinks.")
     assert out == {"titles": ["Never Blink"], "hooks": ["In this town, blinking costs you."]}
 
     def fail_open(req, timeout=12):
         raise urllib.error.URLError("refused")
 
-    monkeypatch.setattr("urllib.request.urlopen", fail_open)
+    monkeypatch.setattr("shortskit.ai._local_open", fail_open)
     with pytest.raises(ShortsError, match="Ollama"):
         ai.local_llm_suggest("hello world")
 

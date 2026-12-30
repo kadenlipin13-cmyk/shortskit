@@ -108,6 +108,8 @@ def doctor() -> str:
             "-filters",
             {
                 "ass",
+                "eq",
+                "curves",
                 "adelay",
                 "amix",
                 "alimiter",

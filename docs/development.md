@@ -139,3 +139,26 @@ library, so keep a checkout for examples.
   HTML uses escaped JSON and DOM text nodes. To exercise the browser, export
   the remix example, pause on “changes” in cut 1 around 0.8 s, add a note,
   and switch to cut 2. Check for “changes” near 3 s. Click the note to return.
+
+## Director internals
+
+`studio.story.analyze` works on timed words. TF-IDF and cosine similarity
+help detect topic changes. A bounded candidate search scores completeness,
+density, duration, questions and emphasis, then removes overlaps and near
+duplicates. `studio.editorial.rank` applies Gaussian kernel regression to
+seven normalized structural features of rated excerpts. With no ratings it
+returns the base order. This is a local preference model with no remote
+training step or prediction of social metrics.
+
+`studio.editorial.align_script` uses ordered token matches and projects
+estimated replacements onto a frame-feasible timeline. `studio.broll`
+weights matches against media filenames and trims the source visuals
+around insertions. `studio.sound` reads bounded mono PCM, computes 20 ms
+levels and rejects stale analysis before applying changes. The Qt
+controller runs audio analysis in a worker.
+
+Use `shortskit ai scout examples/studio/director.shortskit --seconds 5 --json`
+to inspect millisecond ranges. Add `--query sunrise` to filter, `--audio`
+for projects with recorded tracks, or `--picks new.shortskit` to save the
+current edit and new versions without overwriting an existing project.
+The CLI does not read Studio's private rating history.

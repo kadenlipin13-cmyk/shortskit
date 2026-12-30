@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.0 — Director
+
+- Find non-overlapping highlights, search by topic, audition ranges, rerank
+  using local preferences, assemble a cut or save a batch of versions.
+- Align a written script, flag fillers and retakes, replace recurring terms,
+  add punctuation and insert filename-matched visual cutaways.
+- Measure voice and effects, check speech timing, match gains, trim quiet
+  gaps and emphasize words from the recording.
+- Extract keywords and chapters, write a brief, and inspect timed checks.
+- Added four direction modes, five color grades, phrase captions, Blur and
+  Flip entrances, vertical tilt and breathe motion, three presets and a
+  progress bar. Clean masters omit the bar.
+- Tighten keeps all tracks together. Auto-Direct preserves marked words and
+  respects dip lengths. Local Ollama requests block redirects and proxies.
+- Added the Blue hour example, `shortskit ai scout` and installer tests.
+
 ## 0.4.0 — Remix Lab
 
 - Added transcript selections, synced extraction, removal, new openings,

@@ -17,6 +17,17 @@ def dimensions(width: int) -> tuple[int, int]:
     return width, width * 16 // 9
 
 
+# Grade the picture once after concatenation, before rendering captions.
+_GRADES = {
+    "none": "",
+    "amber": ",curves=r='0/0 0.45/0.52 1/1':b='0/0.02 0.5/0.44 1/0.94'",
+    "glacier": ",curves=r='0/0 0.4/0.34 1/1':g='0/0.02 1/1':b='0/0.06 0.6/0.69 1/1'",
+    "noir": ",eq=saturation=0:contrast=1.18:brightness=-0.015",
+    "matte": ",curves=all='0/0.075 0.35/0.37 0.75/0.73 1/0.95',eq=saturation=0.81",
+    "vivid": ",eq=saturation=1.26:contrast=1.07",
+}
+
+
 def _scene_framing(
     width: int, height: int, fps: int, frames: int, motion: str, focus: float
 ) -> str:
@@ -39,6 +50,16 @@ def _scene_framing(
             f"force_divisible_by=2,crop={width}:{height}:round((iw-{width})*{focus:.4f}):(ih-{height})/2"
         )
     denom = max(1, frames - 1)
+    # Ease the start and stop of vertical moves.
+    if motion in ("tilt_up", "tilt_down"):
+        zw = int(width * 1.14) // 2 * 2
+        zh = int(height * 1.14) // 2 * 2
+        sign = "+" if motion == "tilt_up" else "-"
+        return (
+            f"scale={zw}:{zh}:force_original_aspect_ratio=increase:"
+            f"force_divisible_by=2,crop={width}:{height}:x='(iw-ow)*{focus:.4f}':"
+            f"y='(ih-oh)*(1{sign}cos(PI*n/{denom}))/2'"
+        )
     if motion in ("pan_right", "pan_left"):
         zw = (int(width * 1.14) // 2) * 2
         zh = (int(height * 1.14) // 2) * 2
@@ -47,12 +68,14 @@ def _scene_framing(
             f"scale={zw}:{zh}:force_original_aspect_ratio=increase:"
             f"force_divisible_by=2,crop={width}:{height}:x='(iw-ow)*{prog}':y='(ih-oh)/2'"
         )
-    # zoom_in / zoom_out
+    # zoom_in / zoom_out / breathe
     z_expr = (
         rf"min(1.12\,1+0.12*on/{denom})"
         if motion == "zoom_in"
         else rf"max(1\,1.12-0.12*on/{denom})"
     )
+    if motion == "breathe":
+        z_expr = f"1.04-0.04*cos(2*PI*on/{denom})"
     return (
         f"scale={width}:{height}:force_original_aspect_ratio=increase:"
         f"force_divisible_by=2,crop={width}:{height}:round((iw-{width})*{focus:.4f}):(ih-{height})/2,"
@@ -96,9 +119,11 @@ def graph(p: Project, width: int = 1080) -> tuple[list[str], str]:
                 chain += f",fade=out:s={scene_frames - frames}:n={frames}"
         labels.append(f"[v{i}]")
         filters.append(chain + labels[-1])
-    subtitles = ",ass=words.ass" if p.tokens else ""
+    grade = _GRADES[p.video.look]
+    subtitles = ",ass=words.ass" if p.tokens or p.video.progress else ""
     filters.append(
-        "".join(labels) + f"concat=n={len(labels)}:v=1:a=0,setpts=N/({fps}*TB){subtitles}[outv]"
+        "".join(labels)
+        + f"concat=n={len(labels)}:v=1:a=0,setpts=N/({fps}*TB){grade}{subtitles}[outv]"
     )
     samples = p.duration * 48
     voice_labels = []

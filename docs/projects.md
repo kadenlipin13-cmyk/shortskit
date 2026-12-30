@@ -16,7 +16,7 @@ slashes or TOML literal strings such as `'C:\Media\voice.wav'`.
 | `duration` | Seconds, defaults to the final cue end. Increase to leave space for a tail. |
 | `narration` | Optional path to a recording. Playback starts at zero. |
 | `narration_gain` | Linear multiplier from 0 to 4, default 1. Requires narration. |
-| `scene_motion` | Optional array of per-scene motions (`none`, `zoom_in`, `zoom_out`, `pan_left`, `pan_right`, `punch`). |
+| `scene_motion` | Optional array of per-scene motions (`none`, `zoom_in`, `zoom_out`, `pan_left`, `pan_right`, `punch`, `breathe`, `tilt_up`, `tilt_down`). |
 | `scene_focus` | Optional array of per-scene horizontal crop focus points from `0.0` (left) to `1.0` (right). |
 
 Time starts at zero. Each word is visible from its start up to its end,
@@ -91,15 +91,20 @@ voice_polish = false
   width estimate. Inspect wide fonts and non-Latin glyphs visually. Colors
   use six hexadecimal RGB digits. Outline thickness is 0–16.
 - Position is `upper`, `center` or `lower` (centered at y = 400, 960 or 1380).
-  Animation is `pop`, `rise`, `fade`, `bounce`, `karaoke` or `none`.
+  Animation is `pop`, `rise`, `fade`, `bounce`, `karaoke`, `blur`, `flip` or `none`.
   `caption_mode` is `single` (one word at a time) or `highlight` (3-word
   rolling context window with active word highlighted in `accent_color`).
+  Choose `phrase` to group up to six words on one or two balanced lines.
+  Groups break at scene changes, long pauses and sentence endings.
   Power words (`emphasis = true` in JSON or `*word*` in `split`) scale up
-  and render in `accent_color`. One- and two-frame words skip fade/bounce for
+  in single-word mode and can use `accent_color`. One- and two-frame words skip fade/bounce for
   visibility. Braces and backslashes render as full-width characters.
 - `motion` sets default camera motion per scene (`none`, `zoom_in`, `zoom_out`,
-  `pan_left`, `pan_right`, `punch`). `scene_motion` and `scene_focus` override
+  `pan_left`, `pan_right`, `punch`, `breathe`, `tilt_up`, `tilt_down`). `scene_motion` and `scene_focus` override
   individual scenes.
+- Set `look` to `none` (default), `amber`, `glacier`, `noir`, `matte` or
+  `vivid`. Set `progress = true` to draw a bottom bar in the accent color.
+  Both settings belong to `[video]` and also work in style templates.
 - Set `ducking = true` to sidechain-duck effects under narration, and
   `voice_polish = true` to apply an 80 Hz high-pass filter and gentle vocal
   compression to narration.

@@ -32,7 +32,7 @@ exe = EXE(
 coll = COLLECT(exe, a.binaries, a.datas, upx=False, name=name)
 if mac:
     app = BUNDLE(
-        coll, name=name + ".app", icon=icon, version="0.4.0",
+        coll, name=name + ".app", icon=icon, version="0.5.0",
         bundle_identifier="com.github.kadenlipin13-cmyk.shortskit",
-        info_plist={"CFBundleVersion": "0.4.0", "NSHighResolutionCapable": True},
+        info_plist={"CFBundleVersion": "0.5.0", "NSHighResolutionCapable": True},
     )

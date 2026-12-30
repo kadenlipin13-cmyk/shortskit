@@ -4,21 +4,21 @@
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Latest Release](https://img.shields.io/github/v/release/kadenlipin13-cmyk/shortskit)](https://github.com/kadenlipin13-cmyk/shortskit/releases)
 
-**Edit a vertical video on your desktop, direct it with built-in offline AI, or automate batches with Python.**
+**Find the strongest moments in a recording, turn them into vertical cuts and review them together.**
 
 ShortsKit is an open-source editor and rendering toolkit for YouTube Shorts,
 TikToks and Instagram Reels. Preview, local AI analysis, speech recognition and
 export all run locally. No account, paid API or subscription is required.
 
 [GitHub Releases](https://github.com/kadenlipin13-cmyk/shortskit/releases) ·
-[Remix Lab](#remix-lab) · [Built-in local AI](#built-in-local-ai) · [Studio guide](docs/studio.md) ·
+[Director](#director) · [Remix Lab](#remix-lab) · [Built-in local AI](#built-in-local-ai) · [Studio guide](docs/studio.md) ·
 [CLI quickstart](#first-render) · [Development](docs/development.md) · [MIT license](LICENSE)
 
 ![ShortsKit Studio with a live vertical preview, caption styling and the four-track timeline](docs/studio-dark.png)
 
 ## Get the desktop app
 
-1. Get the **Apple silicon Mac .dmg** or **Windows x64 .exe** from the
+1. Get the **Apple silicon or Intel Mac .dmg** or **Windows x64 .exe** from the
    [release assets](https://github.com/kadenlipin13-cmyk/shortskit/releases/latest).
    Drag Studio to Applications on Mac or run Setup on Windows.
 2. Install a full **FFmpeg 6.1+** build with ffprobe, libass, libx264 and AAC.
@@ -33,11 +33,41 @@ The desktop installers include Python and the English speech model.
 | In Studio | What you can do |
 | --- | --- |
 | Media and timeline | Drop images, videos, voice and effects onto four tracks. Reorder scenes, view retention heatmaps and beat markers, and align sounds using waveforms. |
-| Built-in Local AI | Score pacing, hooks, safe zones and loop seams offline. One-click **Auto-Direct** marks power words, adds camera motion, tracks subject focus and enables audio polish. |
+| Built-in Local AI | Score pacing, hooks, safe zones and loop seams offline. One-click **Auto-Direct** marks power words, adds camera motion, estimates a crop center and enables audio polish. |
 | Script | Estimate scenes from text (with `*emphasis*` markers), transcribe spoken English offline, or import SRT, VTT and JSON. Check automatic captions by ear. |
-| Captions and clips | Switch between Single and 3-word Highlight modes, Pop/Rise/Fade/Bounce/Karaoke animations, accent colors, smart-focus zoom/pan motion and Auto-duck FX. |
+| Captions and clips | Switch between Single, Highlight and Phrase modes, Pop/Rise/Fade/Bounce/Karaoke/Blur/Flip animations, accent colors, smart-focus zoom/pan motion and Auto-duck FX. |
 | Projects | Undo and redo, switch themes, preview Shorts/TikTok/Reels safe zones and loop seams, and reopen .shortskit files with original media intact. |
 | Preview and delivery | Scrub a 360 × 640 playback copy. Export 1080 × 1920 or 2160 × 3840 MP4 from the originals. |
+
+## Director
+
+Choose **File → Open Director example**, then **Director**. Set **Max clip**
+to five seconds and press **Find highlights**. Play a suggestion, check two
+you like and click **Save picks**. You can compare your selections in Remix Lab
+without changing the original timeline.
+
+![Director showing a live vertical preview, ranked clips and two checked picks](docs/studio-director.png)
+
+| Goal | Where to go |
+| --- | --- |
+| Find a topic and compare different openings | **Highlights** ranks non-overlapping passages, explains the ranking and learns from optional ratings on this device. |
+| Keep the wording you wrote | **Script → Sync written script** transfers timing from local speech recognition or imported captions. |
+| Fix a rough take | **Clean up** identifies hesitations, repeated words and restarted phrases. Check the ranges before cutting. |
+| Illustrate a line | **Cutaways** matches words to unused media filenames and resumes the original shot in sync. |
+| Check a recording | **Audio** measures peaks and active levels, highlights competing speech, and suggests cuts for quiet gaps. |
+| Prepare a handoff | **Chapters** copies timestamps and keywords or saves a plain-text brief. **Checks** locates pacing and readability warnings. |
+| Style an export | **Finish** applies a color grade and progress bar. **Captions** includes phrase layout and the Ember, Frost and Ink presets. |
+
+[Director walkthrough](docs/studio.md#director) · [How ranking works](docs/development.md#director-internals)
+
+To automate the same example with the CLI, run these commands from a checkout
+or extracted source archive. The first command needs a new project filename.
+The second renders the original and the picks into a new review folder.
+
+```sh
+shortskit ai scout examples/studio/director.shortskit --seconds 5 --limit 3 --picks picks.shortskit
+shortskit deliver picks.shortskit -o review-picks
+```
 
 ## Remix Lab
 
@@ -59,7 +89,7 @@ different lines to the front. The current edit stays in place.
 [Walk through Remix Lab](docs/studio.md#remix-lab) ·
 [Try the three-cut example](examples/studio/remix.shortskit)
 
-With v0.4.0 installed and a checkout of the examples, run the following
+With v0.5.0 installed and a checkout of the examples, run the following
 command from the repository root. Choose a new output folder, then open
 `review/index.html` in a browser.
 
@@ -107,11 +137,11 @@ with `ffprobe`, libass, libx264 and AAC. Make sure both executables are on your 
 | Other Linux distributions | Install FFmpeg, ffprobe and a font such as Liberation Sans through your distribution. |
 
 For the CLI alone, download the **.whl** file from [GitHub Releases](https://github.com/kadenlipin13-cmyk/shortskit/releases).
-Run `python -m pip install shortskit-0.4.0-py3-none-any.whl` in the download
+Run `python -m pip install shortskit-0.5.0-py3-none-any.whl` in the download
 folder using an activated virtual environment. Run `shortskit doctor` to check FFmpeg.
 
 For the **examples**, use Git to clone the repository as shown below. You can
-also extract the **shortskit-0.4.0.tar.gz** source distribution, enter its
+also extract the **shortskit-0.5.0.tar.gz** source distribution, enter its
 directory and start at the virtual environment step. Substitute `python3` or
 `py` for `python` if needed.
 
@@ -209,9 +239,9 @@ animation = "pop"
 | Task | How it works |
 | --- | --- |
 | Change the look | Reuse a [template](examples/studio/dusk.toml) or override its font, outline, colors, size, placement and animation. |
-| Change backgrounds | Provide stills or video clips in scene order. Short clips loop, with smart-focus framing (`scene_focus`) and camera motion (`zoom_in`, `zoom_out`, `pan_left`, `pan_right`, `punch`). |
+| Change backgrounds | Provide stills or video clips in scene order. Short clips loop, with smart-focus framing (`scene_focus`) and camera motion (`zoom_in`, `zoom_out`, `pan_left`, `pan_right`, `punch`, `breathe`, `tilt_up`, `tilt_down`). |
 | Synchronize a mix | Narration starts at zero. Place effects at timestamps or `scene = 2`, enable `ducking = true` to auto-duck FX under narration, and use `voice_polish = true`. |
-| Direct with AI | Run `shortskit ai analyze` or `shortskit ai direct` to score retention, highlight power words, and add motion locally. |
+| Direct with AI | Run `shortskit ai analyze` or `shortskit ai direct` to check editing pace, highlight power words, and add motion locally. |
 | Find mistakes | `check` rejects overlapping cues, missing files, invalid settings, words shorter than one frame and incompatible audio durations. |
 | Export | `render` burns in captions, encodes H.264 with optional AAC, and verifies the file before publishing it. |
 

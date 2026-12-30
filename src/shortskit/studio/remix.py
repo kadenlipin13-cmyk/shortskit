@@ -30,7 +30,7 @@ def remember(versions: dict[str, Edit], name: str, edit: Edit) -> dict[str, Edit
     return {**versions, name: edit}
 
 
-def save_project(edit: Edit, versions: dict[str, Edit], path: Path):
+def save_project(edit: Edit, versions: dict[str, Edit], path: Path, *, force=True):
     data = edit.to_data(path)
     assets = set(edit.assets)
     checked = {}
@@ -41,7 +41,7 @@ def save_project(edit: Edit, versions: dict[str, Edit], path: Path):
         data["versions"] = [
             {"name": name, "edit": item.to_data(path)} for name, item in checked.items()
         ]
-    save_json(path, data, assets)
+    save_json(path, data, assets, force=force)
 
 
 def load_project(path: Path) -> tuple[Edit, dict[str, Edit]]:

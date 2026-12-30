@@ -13,8 +13,9 @@ are for developers.
 
 | System | File | Installation |
 | --- | --- | --- |
-| Mac with Apple silicon | ShortsKit-Studio-0.4.0-macOS-arm64.dmg | Open the disk image, drag **ShortsKit Studio** to Applications, eject the disk and start the copy in Applications. |
-| Windows x64 | ShortsKit-Studio-0.4.0-Windows-x64.exe | Run Setup, choose an installation folder, then open **ShortsKit Studio** from Start. |
+| Mac with Apple silicon | ShortsKit-Studio-0.5.0-macOS-arm64.dmg | Open the disk image, drag **ShortsKit Studio** to Applications, eject the disk and start the copy in Applications. |
+| Intel Mac | ShortsKit-Studio-0.5.0-macOS-x86_64.dmg | Open the disk image and drag Studio into Applications. |
+| Windows x64 | ShortsKit-Studio-0.5.0-Windows-x64.exe | Run Setup, choose an installation folder, then open **ShortsKit Studio** from Start. |
 
 The Mac app has an ad hoc signature and is unnotarized. The Windows installer
 is unsigned. Your system may show an unknown developer warning or prevent
@@ -103,7 +104,7 @@ one-time move. The last visual extends to cover longer captions or audio.
 The speaker icon controls preview audio only.
 
 **Built-in Local AI.** Open the **AI** tab to inspect your project's live
-retention score (0–100 + grade), WPM, average cut length, loop-seam score,
+edit score (0–100 + grade), WPM, average cut length, loop-seam score,
 power words, title ideas and hook tips. Click **Auto-Direct** to automatically
 highlight power words, assign dynamic camera motion (`zoom_in`, `punch`,
 `pan_left`, `pan_right`, `zoom_out`), apply smart-focus framing from image/video
@@ -113,13 +114,13 @@ and can be undone in one step. You can also query a local Ollama server
 (`127.0.0.1:11434` only) via **Local LLM**.
 
 **Safe zones & loop seam.** Use the safe-zone button below the preview to
-cycle through YouTube Shorts, TikTok and Instagram Reels UI overlays so captions
-never hide behind buttons or descriptions. Toggle **Loop seam** to jump to the
+cycle through YouTube Shorts, TikTok and Instagram Reels UI overlays to estimate where buttons
+or descriptions might cover captions. Toggle **Loop seam** to jump to the
 last 1.5 seconds and preview how the ending wraps back to 0:00.
 
 **Style the whole edit.** Choose a local font, size, text, outline and accent
-colors, placement, caption mode (`Single` or 3-word `Highlight`), and `Pop`,
-`Rise`, `Fade`, `Bounce`, `Karaoke` or `None`. Mark any selected word as a
+colors, placement, caption mode (`Single`, 3-word `Highlight` or up to 6 words in `Phrase`), and `Pop`,
+`Rise`, `Fade`, `Bounce`, `Karaoke`, `Blur`, `Flip` or `None`. Mark any selected word as a
 **Power word** to pop it in the accent color. In **Clip**, set per-scene camera
 **Motion**, horizontal **Focus** (0–100%), **Auto-duck FX**, **Voice polish**,
 and `Cut` or `Dip` transitions. Try the **Pulse** or **Cinema** presets for
@@ -137,6 +138,92 @@ status for details if a render fails. Export reads the original media
 and produces H.264 MP4 at 1080 × 1920 or 2160 × 3840, with AAC when audio
 is present. Use a local destination that supports hard links. Keep originals
 available and avoid changing them during editing.
+
+## Director
+
+Choose **File → Open Director example** to try Blue hour. This silent sample
+has timed text, a hesitation and an unused sunrise clip. Open **Director**
+in the toolbar or press Command+Shift+D on Mac, Ctrl+Shift+D on Windows.
+If you have your own material, add a visual and timed captions first.
+All automatic edits can be undone from the main window. Use **Remix Lab →
+Keep cut** before experimenting if you also want a saved copy.
+
+![Director with ranked clips, range preview and local feedback](studio-director.png)
+
+### Find clips
+
+1. In **Highlights**, set a maximum length and click **Find highlights**.
+   Enter a topic to require all its words, in any order. For Blue hour,
+   try five seconds and “sunrise”. Leave the field empty to scan everything.
+2. Select a row or colored block. **Play range** auditions the current edit.
+   **Go to edit** returns to that spot in the timeline. Scores reflect editing
+   signals including timing, emphasis and sentence endings. Partial phrases
+   can appear under tight time limits. Listen for missing context.
+3. Use **More like this** or **Less** to adjust the order. The adjacent
+   plus or minus value shows the effect. The last 64 examples are stored as
+   numeric features in the app preferences, without words, filenames or audio.
+   **Reset** clears the profile. No ratings go into a shared project.
+4. Check several rows. **Save picks** adds individual versions in Remix Lab.
+   **Assemble** edits the active timeline in chronological or ranked order.
+   With no checkmarks these actions use the selected row. Save your project
+   to retain versions. There is room for 12 alongside the active cut.
+
+### Correct speech and choose takes
+
+**Script → Sync written script** keeps the draft and retimes its captions.
+With a Voice track it uses offline English recognition. With no Voice it uses
+the existing timed words, including imported captions. At least 35% of the
+longer sequence must match, with at most 2,000 words per sequence. Unmatched
+words receive estimated times. Check fast passages and names. Scene timing
+stays intact. **Transcribe voice** still replaces the script.
+
+In **Clean up**, review English filler candidates, repeats or adjacent restarts.
+Enter custom words or phrases separated by commas and press **Scan**.
+**Cut selected** removes only checked intervals across all tracks. Caps,
+punctuation and adjacent repeated takes are estimates. **Punctuate** uses
+long pauses and sentence boundaries. **Replace all** corrects one recurring
+word without changing its timing. Text changes rewrite the script from captions
+and leave the original recording unchanged.
+
+**Cutaways** looks for transcript words in the filenames of unused imported
+visuals. A file like `sunrise.mp4` can illustrate “before sunrise”. Check
+matches and press **Place cutaways**. The original video resumes at the
+corresponding source time. Playback before applying shows your current cut.
+Short scene edges can be absorbed into neighbors and transitions may shorten.
+
+### Analyze sound
+
+Add audio, then choose **Audio → Scan recording**. **Warnings** can locate
+clipping risks, quiet tracks, overlapping narration, effects masking speech
+and captions without nearby speech. **Levels** lists current and proposed gain.
+**Match levels** targets active mono RMS of −18 dBFS for voice and −26 dBFS for
+effects with headroom and a 400% gain cap. These are estimates before mastering.
+Check the mix by ear, especially for stereo recordings. Scans support up to
+40 minutes of combined source ranges.
+
+**Accents** shows words with strong delivery. **Mark stressed words** adds
+emphasis and preserves existing marks. **Pauses** shows the ranges that
+**Trim safe gaps** removes across tracks. It checks internal quiet stretches
+of at least 700 ms, preserves 180 ms on each side and excludes captions and
+effects. Quiet speech can still be lost. The AI tab’s **Tighten** command
+instead cuts all internal caption gaps down to 220 ms, including any
+uncaptioned sound. Use Undo to compare.
+
+### Plan, check and finish
+
+**Chapters** segments the transcript using vocabulary and pauses. Copy chapter
+times or keywords, save checked chapters as cuts, or choose **Save brief**
+for a text file with titles, keywords, chapter labels and highlights.
+**Checks** locates pacing and fast-reading warnings. Review the estimates
+before sharing. These scores do not measure actual viewer behavior.
+
+On the **AI** tab choose a direction before **Auto-Direct**. Balanced uses
+a varied motion sequence. Kinetic adds punches, tilts and bouncing highlights.
+Calm uses slower motion and blurred phrase entrances without beat snapping.
+Explain uses phrase fades and emphasis-aware zooms. Existing explicit clip
+motion and marked words are preserved. Under **Finish**, choose Amber,
+Glacier, Noir, Matte or Vivid, and optionally enable the accent progress
+bar. Clean masters keep the grade and omit the bar and captions.
 
 ## Remix Lab
 
@@ -179,7 +266,7 @@ If a cut would exceed a track limit, try a shorter excerpt first.
 your current timeline. **Forget** removes one. Both support Undo and Redo.
 Use **File → Save** to write the whole set to disk. Keep all source files,
 including those used only by versions. The combined file must fit within
-4 MB. Projects from earlier versions open in v0.4.0. Keep a backup if
+4 MB. Projects from earlier versions open in v0.5.0. Keep a backup if
 you also use an older editor, which may reject trims or discard versions.
 
 Choose **1080p** or **4K** in the main toolbar. In Remix Lab, **Export all**

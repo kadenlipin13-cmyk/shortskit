@@ -1,6 +1,7 @@
 """Exercise an installed application through its actual widgets and renderer."""
 
 import hashlib
+import sys
 import time
 import traceback
 import wave
@@ -17,6 +18,7 @@ from .model import Edit, require
 
 def verify(app, folder: Path):
     from .app import Window
+    from .director import Director
     from .lab import RemixLab, start_delivery
     from .remix import load_project
 
@@ -29,6 +31,13 @@ def verify(app, folder: Path):
     )
     folder = folder / "results"
     folder.mkdir()
+    callback_errors = []
+    previous = sys.excepthook
+
+    def failed_callback(kind, value, frames):
+        callback_errors.append("".join(traceback.format_exception(kind, value, frames)))
+
+    sys.excepthook = failed_callback
     try:
         window = Window(interactive=False)
         window.resize(1340, 880)
@@ -104,6 +113,14 @@ def verify(app, folder: Path):
             window.edit.script.startswith("go forward ten"),
             f"Unexpected speech result {window.edit.script}",
         )
+        draft = window.edit.script.replace("forward", "*forward*", 1)
+        window.script.setPlainText(draft)
+        window.sync_script_btn.click()
+        wait(lambda: not window.locked, "written script timing")
+        require(
+            window.edit.script == draft and window.edit.words[1].emphasis,
+            "Script timing failed",
+        )
         window.shift("voice", 0, 100, False)
         window.shift("words", 0, 550, False)
         window.select("words", 1)
@@ -135,6 +152,27 @@ def verify(app, folder: Path):
         window.gain.setValue(25)
         window.gain.editingFinished.emit()
         require(window.edit.fx[0].gain == 0.25, "Audio level edit failed")
+        director = Director(window)
+        director.show()
+        director.tabs.setCurrentIndex(3)
+        director.scan.click()
+        wait(lambda: director.scan.isEnabled(), "voice intelligence")
+        require(director.audio and len(director.audio["levels"]) == 2, "Voice/FX scan failed")
+        director.audio_filter.setCurrentIndex(1)
+        director.populate()
+        require(len(director.records) == 2, "No level recommendations")
+        director.accept()
+        window.look.setCurrentText("Amber")
+        window.look.activated.emit(window.look.currentIndex())
+        window.progress.click()
+        window.mode_ctl.setCurrentText("Phrase")
+        window.mode_ctl.activated.emit(window.mode_ctl.currentIndex())
+        require(
+            window.edit.settings.look == "amber"
+            and window.edit.settings.progress
+            and window.edit.style.caption_mode == "phrase",
+            "Finish panel failed",
+        )
         window.path = folder / "Edit.shortskit"
         window.save()
         restored = Edit.load(window.path)
@@ -239,11 +277,56 @@ def verify(app, folder: Path):
             probe(folder / "Review" / "01" / "clean.mp4", "video")["height"] == 1920,
             "Wrong clean export size",
         )
+        window.director_demo()
+        wait(lambda: window.preview_ready, "Director example")
+        director = Director(window)
+        director.show()
+        director.target.setValue(5)
+        director.populate()
+        require(len(director.records) >= 3, "No highlight recommendations")
+        director.list.item(0).setCheckState(Qt.Checked)
+        director.list.item(1).setCheckState(Qt.Checked)
+        director.up.click()
+        require(
+            len(director.profile) == 1 and len(director.checked()) == 2,
+            "Local reranking failed",
+        )
+        wait(
+            lambda: director.play.isEnabled() and not director.viewer.frame.isNull(),
+            "Director preview",
+        )
+        director.play.click()
+        wait(lambda: window.player.isPlaying(), "Audition")
+        QTest.qWait(480)
+        window.pause()
+        QTest.qWait(100)
+        director.grab().save(str(folder / "studio-director.png"))
+        director.save.click()
+        require(len(window.versions) == 2, "Saving picks failed")
+        director.tabs.setCurrentIndex(4)
+        require(director.records, "No chapters")
+        director.tabs.setCurrentIndex(5)
+        director.tabs.setCurrentIndex(2)
+        require(director.records, "No cutaway")
+        director.all()
+        director.place()
+        require(any(c.path.endswith(".mp4") for c in window.edit.video), "Place cutaway failed")
+        window.history(False)
+        director = Director(window)
+        director.tabs.setCurrentIndex(1)
+        require(any(r["kind"] == "Filler" for r in director.records), "Filler missing")
+        director.all()
+        director.cut.click()
+        require("Um," not in window.edit.script, "Transcript cleanup failed")
         window.close()
+        app.processEvents()
+        require(not callback_errors, "\n".join(callback_errors))
         (folder / "passed.txt").write_text(
-            "Studio installation, playback, timeline, transcription, Remix Lab, version save, review folder, 1080p and 4K passed.\n"
+            "Studio installation, playback, timeline, transcription, Director, audio scan, grade, Remix Lab, version save, review folder, 1080p and 4K passed.\n"
         )
         return 0
     except Exception:
         (folder / "failure.txt").write_text(traceback.format_exc(), encoding="utf8")
         return 1
+    finally:
+        sys.excepthook = previous

@@ -40,6 +40,25 @@ PRESETS = {
         ),
         Video(transition="cut", motion="punch"),
     ),
+    "Ember": (
+        Style(size=112, accent_color="#FFBA6B", animation="blur", caption_mode="phrase"),
+        Video(look="amber", progress=True),
+    ),
+    "Frost": (
+        Style(size=122, accent_color="#83EEFA", animation="flip", caption_mode="highlight"),
+        Video(look="glacier", progress=True),
+    ),
+    "Ink": (
+        Style(
+            size=114,
+            font="Georgia",
+            color="#FAF7E9",
+            accent_color="#FAEE83",
+            caption_mode="phrase",
+            animation="fade",
+        ),
+        Video(look="noir"),
+    ),
     "Cinema": (
         Style(
             font="Georgia",
@@ -126,7 +145,9 @@ class Edit:
         if paths:
             starts = [0, *[c.start for c in shots[1:]], self.words[-1].end]
             self.video = [
-                Clip(paths[i % len(paths)], starts[i + 1] - a)
+                replace(self.video[i % len(self.video)], length=starts[i + 1] - a)
+                if self.video
+                else Clip(paths[i % len(paths)], starts[i + 1] - a)
                 for i, a in enumerate(starts[:-1])
             ]
 
@@ -310,8 +331,8 @@ class Edit:
             raise ShortsError(f"Invalid Studio project data ({exc})") from exc
 
 
-def save_json(path, data, assets):
-    with staged(path, True, tuple(map(Path, assets))) as temp:
+def save_json(path, data, assets, *, force=True):
+    with staged(path, force, tuple(map(Path, assets))) as temp:
         encoded = json.dumps(data, ensure_ascii=False, indent=2).encode("utf8")
         require(len(encoded) <= 4_000_000, "Project exceeds the 4 MB file limit")
         temp.write_bytes(encoded)
